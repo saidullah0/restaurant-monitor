@@ -1,0 +1,5 @@
+time_s,table,state
+5,T1,Free
+20,T1,Occupied
+40,T1,Eating
+70,T1,Needs cleaning
