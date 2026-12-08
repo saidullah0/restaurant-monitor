@@ -26,7 +26,7 @@ pip install -r requirements.txt
    and `python evaluate.py map weights/best.pt`
 
 ## Files
-| File | Purpose |
+| File | Purpose | And 
 |---|---|
 | config.py | Model path, thresholds, class names, colours |
 | core.py | Zones, counting, state rules, smoothing, drawing |
