@@ -18,9 +18,29 @@ def inside(poly, pt):
     return cv2.pointPolygonTest(poly, (float(pt[0]), float(pt[1])), False) >= 0
 
 
+def zones_from_tables(result, expand=config.TABLE_ZONE_EXPAND):
+    """Build table zones from the tables the detector found (left to right: T1, T2, ...)."""
+    h, w = result.orig_shape
+    boxes = [b.xyxy[0].tolist() for b in result.boxes
+             if result.names[int(b.cls[0])] in config.TABLE_NAMES]
+    boxes.sort(key=lambda b: (b[0] + b[2]) / 2)
+    zones = {}
+    for i, (x1, y1, x2, y2) in enumerate(boxes, 1):
+        dx, dy = (x2 - x1) * expand, (y2 - y1) * expand
+        X1, Y1 = max(0, x1 - dx), max(0, y1 - dy)
+        X2, Y2 = min(w - 1, x2 + dx), min(h - 1, y2 + 1.5 * dy)   # more room below for feet
+        zones[f"T{i}"] = np.array([[X1, Y1], [X2, Y1], [X2, Y2], [X1, Y2]], dtype=np.int32)
+    return zones
+
+
 def count_in_zones(result, zones):
-    """Count people and dishes inside each table zone for one YOLO result."""
+    """Count people and dishes per table zone for one YOLO result.
+
+    Each detection goes to ONE zone only: the zone that contains its point and
+    whose centre is closest, so overlapping zones do not double count.
+    """
     counts = {z: {"people": 0, "dishes": 0} for z in zones}
+    centres = {z: poly.mean(axis=0) for z, poly in zones.items()}
     for box in result.boxes:
         name = result.names[int(box.cls[0])]
         x1, y1, x2, y2 = box.xyxy[0].tolist()
@@ -30,9 +50,10 @@ def count_in_zones(result, zones):
             pt, key = ((x1 + x2) / 2, (y1 + y2) / 2), "dishes"  # centre
         else:
             continue
-        for z, poly in zones.items():
-            if inside(poly, pt):
-                counts[z][key] += 1
+        hits = [z for z, poly in zones.items() if inside(poly, pt)]
+        if hits:
+            z = min(hits, key=lambda z: np.hypot(*(centres[z] - pt)))
+            counts[z][key] += 1
     return counts
 
 

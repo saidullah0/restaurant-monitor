@@ -21,10 +21,15 @@ DISH_NAMES = {
     "sandwich", "pizza", "cake", "donut", "banana", "apple",               # COCO food
 }
 
-# BGR colours for each table state
-STATE_COLORS = {
-    "Free": (0, 200, 0),
-    "Occupied": (0, 220, 220),
-    "Eating": (0, 140, 255),
-    "Needs cleaning": (0, 0, 230),
+# Table zones can be found automatically from detected tables (web app / --auto).
+TABLE_NAMES = {"table", "dining table"}          # ours + COCO
+TABLE_ZONE_EXPAND = 0.35       # grow each table box by this fraction so the seats are inside
+
+# Colours for each table state: hex for the web app, BGR for OpenCV drawings
+STATE_HEX = {
+    "Free": "#2F8F5B",            # basil
+    "Occupied": "#E3A21A",        # saffron
+    "Eating": "#7A3E9D",          # plum
+    "Needs cleaning": "#D33F2F",  # tomato
 }
+STATE_COLORS = {s: (int(h[5:7], 16), int(h[3:5], 16), int(h[1:3], 16)) for s, h in STATE_HEX.items()}

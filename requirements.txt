@@ -6,3 +6,4 @@ matplotlib
 scikit-learn
 streamlit
 lap
+imageio-ffmpeg

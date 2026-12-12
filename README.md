@@ -13,6 +13,22 @@ source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
+## Web app (for the demo)
+```bash
+streamlit run app.py
+```
+Opens **Table Watch** in your browser at http://localhost:8501:
+- **Photo:** upload a photo (or try one from the test set). Each table gets an order ticket that
+  shows its state, next to the original and annotated image and a count of objects found.
+- **Video:** upload a clip and press **Check this clip**. Shows a live preview while it works, then
+  the annotated video, KPI cards, a colour timeline of every table and downloads.
+- **Saved results:** reopen clips you already checked, with no waiting.
+- **How it works:** the pipeline and the rules, for the presentation.
+
+Tables are found automatically from the detected tables. If none are found, choose
+*Whole picture is one table* in the sidebar. Before training, pick `yolo26n.pt` (general model);
+after training, pick `weights/best.pt`. The font is bundled, so the app works offline.
+
 ## Workflow
 1. **Train on Colab (GPU):** open
    [`notebooks/train_colab.ipynb`](https://colab.research.google.com/github/saidullah0/restaurant-monitor/blob/main/notebooks/train_colab.ipynb),
@@ -21,13 +37,13 @@ pip install -r requirements.txt
 2. Put a restaurant clip in `data/videos/`.
 3. Define table zones once: `python define_zones.py data/videos/clip1.mp4`
 4. Video: `python process_video.py data/videos/clip1.mp4`
-   (image: `python process_image.py path/to/frame.jpg`)
+   (image: `python process_image.py path/to/frame.jpg`; add `--auto` to find tables automatically)
 5. KPIs: `python kpis.py outputs/clip1_events.csv`
 6. Label the true states: `python label_ground_truth.py data/videos/clip1.mp4 5`
 7. Evaluate:
    - Table states: `python evaluate.py states outputs/clip1_events.csv data/ground_truth.csv`
    - Detection: `python evaluate.py map weights/best.pt` (per-class table saved to `outputs/`)
-8. Results page: `streamlit run app.py`
+8. Web app: `streamlit run app.py`
 
 ## Dataset
 [Restaurant Tables v4](https://universe.roboflow.com/insper-erh3j/restaurant-tables-ymr9k)
@@ -91,7 +107,9 @@ Tests: `python tests/test_states.py`
 | remap_classes.py | Merges the 29 Roboflow classes into 14 |
 | train.py | Fine-tuning (YOLO26s, falls back to YOLO11s/YOLOv8s) |
 | notebooks/train_colab.ipynb | One-click training on Colab |
-| app.py | Streamlit results page |
+| app.py | Web app (Table Watch): photo, video, saved results |
+| assets/ | Bundled Archivo font (SIL Open Font License) |
+| .streamlit/config.toml | App theme and 500 MB upload limit |
 
 ## Limitations
 - The training photos come from Roboflow, not from our camera; accuracy can drop on footage with a different angle or lighting.
