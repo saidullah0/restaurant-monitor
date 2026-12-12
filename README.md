@@ -20,13 +20,14 @@ pip install -r requirements.txt
 4. Video: `python process_video.py data/videos/clip1.mp4`
 5. KPIs: `python kpis.py outputs/clip1_events.csv`
 6. Results page: `streamlit run app.py`
-7. Fine-tune: label data, edit `data/dataset.yaml`, run `python train.py`,
+7. Fine-tune: label data into `data/images/{train,val,test}` and `data/labels/{train,val,test}`,
+   run `python check_dataset.py`, then `python train.py`,
    copy best weights to `weights/best.pt`, set `MODEL_PATH` in `config.py`.
 8. Evaluate: `python evaluate.py states outputs/clip1_events.csv data/ground_truth.csv`
    and `python evaluate.py map weights/best.pt`
 
 ## Files
-| File | Purpose | And 
+| File | Purpose |
 |---|---|
 | config.py | Model path, thresholds, class names, colours |
 | core.py | Zones, counting, state rules, smoothing, drawing |
@@ -34,6 +35,7 @@ pip install -r requirements.txt
 | process_image.py / process_video.py | Main pipelines |
 | kpis.py | KPIs from the event log |
 | evaluate.py | Accuracy, F1, mAP |
+| check_dataset.py | Checks images/labels before training |
 | train.py | Fine-tuning |
 | app.py | Streamlit results page |
 
