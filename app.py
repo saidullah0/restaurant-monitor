@@ -104,7 +104,7 @@ def get_model(path):
 
 def model_choices():
     found = [str(p) for p in sorted(Path("weights").glob("*.pt"))]
-    opts = found + [m for m in [config.MODEL_PATH, "yolo26n.pt"] if m not in found]
+    opts = found + [m for m in [config.MODEL_PATH, config.FALLBACK_MODEL, "yolo26n.pt"] if m not in found]
     return list(dict.fromkeys(opts))
 
 
@@ -218,7 +218,7 @@ with st.sidebar:
     model_path = st.selectbox("Model", choices, index=0,
                               help="weights/best.pt is your trained model. yolo26n.pt is the general "
                                    "pretrained model, good for a quick demo before training.")
-    trained = Path(model_path).parent.name == "weights"
+    trained = Path(model_path).name == "best.pt"
     st.caption("Trained on restaurant images" if trained else
                "General pretrained model. Train on Colab for better results.")
     conf = st.slider("Detection confidence", 0.10, 0.90, float(config.CONF), 0.05,
@@ -227,6 +227,10 @@ with st.sidebar:
     if Path(config.ZONES_FILE).exists():
         zone_opts["My saved zones (zones.json)"] = "zones.json"
     zone_mode = zone_opts[st.radio("Table zones", list(zone_opts))]
+    use_backup = st.toggle("Use the general model when no tables are found", value=True,
+                           help="The trained model knows CCTV views like the dataset. For other photos "
+                                f"(top-down, different tables) the general {config.FALLBACK_MODEL} often "
+                                "finds the tables instead.")
     stride = st.select_slider("Video speed", options=[1, 2, 3, 5], value=2,
                               format_func=lambda s: {1: "Every frame", 2: "Every 2nd frame",
                                                      3: "Every 3rd frame"}.get(s, f"Every {s}th frame"),
@@ -270,6 +274,12 @@ with tab_img:
                     "table's state.</div>", unsafe_allow_html=True)
     else:
         out = run_image(img, model, zones_for(zone_mode, img.shape), conf)
+        if not out["zones"] and zone_mode == "auto" and use_backup and model_path != config.FALLBACK_MODEL:
+            backup = run_image(img, get_model(config.FALLBACK_MODEL), None, conf)
+            if backup["zones"]:
+                out = backup
+                st.info(f"The trained model found no tables here, so the general model "
+                        f"({config.FALLBACK_MODEL}) was used for this photo.")
         if out["states"]:
             st.markdown(rail(out["states"], out["counts"], fresh=True), unsafe_allow_html=True)
         else:
@@ -315,7 +325,8 @@ with tab_vid:
 
         try:
             res = run_video(tmp, model_path, zones_for(zone_mode), conf, stride,
-                            name=Path(vfile.name).stem, on_progress=progress)
+                            name=Path(vfile.name).stem, on_progress=progress,
+                            fallback=config.FALLBACK_MODEL if use_backup else None)
             st.session_state.video_result = res
         except Exception as e:
             st.error(f"Could not process this clip: {e}")
@@ -329,6 +340,9 @@ with tab_vid:
             st.warning("No tables were found at the start of this clip. Choose 'Whole picture is one table' "
                        "in the sidebar and check it again.")
         else:
+            if res.get("model") and res["model"] != model_path:
+                st.info(f"The trained model found no tables in this clip, so the general model "
+                        f"({res['model']}) was used.")
             show_video_results(res["video"], res["events"], "new")
 
 # ---------- saved ----------

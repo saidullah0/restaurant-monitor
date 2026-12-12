@@ -61,10 +61,11 @@ def auto_zones(model, cap, fps, conf, seconds=3.0):
 
 
 def run_video(src, model_path=config.MODEL_PATH, zones=None, conf=config.CONF, stride=1,
-              out_dir="outputs", name=None, on_progress=None):
+              out_dir="outputs", name=None, on_progress=None, fallback=config.FALLBACK_MODEL):
     """Process a video. zones: dict, None (find tables automatically) or "frame" (one table).
 
     stride: process every Nth frame (2-3 makes it much faster on a CPU).
+    fallback: general model to switch to if the main model finds no tables (zones=None only).
     on_progress(fraction, annotated_frame, states): optional callback for a UI.
     Returns dict(video, events_csv, events, zones, fps).
     """
@@ -76,8 +77,12 @@ def run_video(src, model_path=config.MODEL_PATH, zones=None, conf=config.CONF, s
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    used = model_path
     if zones is None:
         zones = auto_zones(model, cap, fps, conf)
+        if not zones and fallback and fallback != model_path:
+            model, used = YOLO(fallback), fallback
+            zones = auto_zones(model, cap, fps, conf)
     elif zones == "frame":
         zones = {"T1": np.array([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]], dtype=np.int32)}
 
@@ -125,7 +130,8 @@ def run_video(src, model_path=config.MODEL_PATH, zones=None, conf=config.CONF, s
     events_df = pd.DataFrame(events, columns=["time_s", "table", "event", "state"])
     out_csv = Path(out_dir) / f"{stem}_events.csv"
     events_df.to_csv(out_csv, index=False)
-    return dict(video=str(out_video), events_csv=str(out_csv), events=events_df, zones=zones, fps=fps)
+    return dict(video=str(out_video), events_csv=str(out_csv), events=events_df, zones=zones, fps=fps,
+                model=used)
 
 
 def main(src, auto=False):

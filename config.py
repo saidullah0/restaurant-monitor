@@ -3,6 +3,7 @@
 # Use "yolo26n.pt" as in the proposal. If your Ultralytics version cannot
 # download it, fall back to "yolo11n.pt" or "yolov8n.pt".
 MODEL_PATH = "weights/best.pt" # YOLO26s fine-tuned on Restaurant Tables (Colab). Fallback: "yolo26n.pt"
+FALLBACK_MODEL = "weights/yolo26s.pt"  # general COCO model, used when the trained one finds no tables
 TRAIN_MODELS = ["yolo26s.pt", "yolo11s.pt", "yolov8s.pt"]   # train.py uses the first that loads
 ZONES_FILE = "zones.json"
 CONF = 0.35                    # detection confidence threshold

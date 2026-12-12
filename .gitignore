@@ -11,3 +11,4 @@ runs/
 .DS_Store
 *.cache
 !weights/best.pt
+!weights/yolo26s.pt

@@ -31,7 +31,10 @@ Opens **Table Watch** in your browser at http://localhost:8501:
 - **Saved results:** reopen clips you already checked, with no waiting.
 - **How it works:** the pipeline and the rules, for the presentation.
 
-Tables are found automatically from the detected tables. If none are found, choose
+Tables are found automatically from the detected tables. The trained model knows CCTV-style views
+like the dataset; for very different photos (for example top-down shots of wooden tables) it can find
+no tables (a domain gap). Then the app switches to the general `weights/yolo26s.pt` model for that
+photo or clip (sidebar switch, on by default). If none are found, choose
 *Whole picture is one table* in the sidebar. Before training, pick `yolo26n.pt` (general model);
 after training, pick `weights/best.pt`. The font is bundled, so the app works offline.
 
@@ -140,6 +143,7 @@ Tests: `python tests/test_states.py`
 | train.py | Fine-tuning (YOLO26s, falls back to YOLO11s/YOLOv8s) |
 | notebooks/train_colab.ipynb | One-click training on Colab |
 | weights/best.pt | Trained detector (YOLO26s, 14 classes) |
+| weights/yolo26s.pt | General pretrained YOLO26s (COCO), backup for unfamiliar photos |
 | app.py | Web app (Table Watch): photo, video, saved results |
 | Start Table Watch.bat | Double-click to install (first time) and open the web app on Windows |
 | packages.txt | System packages for Streamlit Community Cloud |
@@ -150,6 +154,8 @@ Tests: `python tests/test_states.py`
 - The training photos come from Roboflow, not from our camera; accuracy can drop on footage with a different angle or lighting.
 - Rules are hand-written; unusual cases can still be misread (e.g. a guest who only orders a drink and leaves the cup: the table is Eating, then Needs cleaning, which is correct, but a table where dishes are delivered after guests leave stays Free).
 - Small, rare objects (menu, napkin, cutlery) are harder to detect than people and tables.
+- Domain gap: the detector was trained on one style of CCTV image; other camera angles and table
+  types need the general backup model or more training data from that setting.
 
 ## Tips
 - Draw each table zone large enough to include the seats, so people's feet fall inside it.
