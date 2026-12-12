@@ -14,9 +14,15 @@ pip install -r requirements.txt
 ```
 
 ## Web app (for the demo)
-```bash
-streamlit run app.py
-```
+**Windows:** double-click **`Start Table Watch.bat`**. The first start installs everything
+(5 to 15 minutes, only once), then the app opens in your browser. Keep the black window open.
+
+Or from a terminal: `python -m streamlit run app.py`
+
+**Online link:** deploy free on [Streamlit Community Cloud](https://share.streamlit.io):
+sign in with GitHub, *Create app*, choose `saidullah0/restaurant-monitor`, branch `main`,
+file `app.py`, *Deploy*. (`packages.txt` and the CPU PyTorch line in `requirements.txt` are there
+for this.) Photos are quick online; videos are slow on the free CPU, so use the laptop for videos.
 Opens **Table Watch** in your browser at http://localhost:8501:
 - **Photo:** upload a photo (or try one from the test set). Each table gets an order ticket that
   shows its state, next to the original and annotated image and a count of objects found.
@@ -108,6 +114,8 @@ Tests: `python tests/test_states.py`
 | train.py | Fine-tuning (YOLO26s, falls back to YOLO11s/YOLOv8s) |
 | notebooks/train_colab.ipynb | One-click training on Colab |
 | app.py | Web app (Table Watch): photo, video, saved results |
+| Start Table Watch.bat | Double-click to install (first time) and open the web app on Windows |
+| packages.txt | System packages for Streamlit Community Cloud |
 | assets/ | Bundled Archivo font (SIL Open Font License) |
 | .streamlit/config.toml | App theme and 500 MB upload limit |
 
