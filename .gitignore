@@ -4,10 +4,8 @@ venv/
 .venv/
 *.pt
 data/videos/*
-data/images/*/*
 outputs/*
 !data/videos/.gitkeep
-!data/images/*/.gitkeep
 !outputs/.gitkeep
 runs/
 .DS_Store

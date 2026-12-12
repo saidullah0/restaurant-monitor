@@ -36,10 +36,8 @@ from Roboflow (CC BY 4.0): 1,544 images at 640x640, 29 classes, YOLO format.
 | val | 310 |
 | test | 152 |
 
-Labels are in `data/labels/`. Images are not stored in this repo: download the
-dataset (YOLOv8 format) from the link above and put each split's images in
-`data/images/train`, `data/images/val` and `data/images/test`
-(Roboflow's `valid` folder goes in `val`). Then run `python check_dataset.py`.
+Images are in `data/images/` and labels in `data/labels/`, ready to train.
+Run `python check_dataset.py` to verify them.
 
 Rare classes (fewer than 10 training boxes): basket of food, blue QR code, fork,
 knife, pan of food, pepper, salt, soda can, vase with flower, wine glass.
