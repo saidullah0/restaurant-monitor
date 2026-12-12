@@ -4,7 +4,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core import TableState  # noqa: E402
+import numpy as np  # noqa: E402
+
+from core import TableState, count_in_zones  # noqa: E402
 
 FPS = 10
 
@@ -43,6 +45,34 @@ def test_short_detection_gap_is_ignored():
 def test_new_guests_after_cleaning():
     assert run([(10, 2, 2), (10, 0, 2), (10, 0, 0), (10, 0, 3)]) == \
         ["Eating", "Needs cleaning", "Free", "Free"]
+
+
+class _Box:
+    def __init__(self, cls, xyxy):
+        self.cls = [cls]
+        self.xyxy = [type("T", (), {"tolist": lambda s, v=xyxy: list(v)})()]
+
+
+class _Result:
+    names = {0: "people", 1: "plate of food", 2: "waiter"}
+
+    def __init__(self, boxes):
+        self.boxes = [_Box(c, b) for c, b in boxes]
+
+
+def test_seated_person_counts_even_if_feet_are_outside():
+    zones = {"T1": np.array([[100, 100], [200, 100], [200, 200], [100, 200]], dtype=np.int32)}
+    # person box mostly over the table, feet (bottom) below the zone
+    res = _Result([(0, (120, 120, 170, 300)), (1, (140, 140, 160, 160))])
+    assert count_in_zones(res, zones)["T1"] == {"people": 1, "dishes": 1}
+
+
+def test_person_goes_to_one_table_only_and_waiter_ignored():
+    zones = {"T1": np.array([[0, 0], [100, 0], [100, 100], [0, 100]], dtype=np.int32),
+             "T2": np.array([[80, 0], [200, 0], [200, 100], [80, 100]], dtype=np.int32)}
+    res = _Result([(0, (110, 10, 150, 90)), (2, (10, 10, 50, 90))])
+    c = count_in_zones(res, zones)
+    assert c["T1"]["people"] == 0 and c["T2"]["people"] == 1
 
 
 if __name__ == "__main__":

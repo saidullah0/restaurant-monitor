@@ -81,8 +81,34 @@ blue QR code → QR code; bag with straw → bag; salt, pepper and vase removed 
 
 Images: train 1,082, val 310, test 152. No image appears in more than one split.
 
+## Results (test split, YOLO26s, 100 epochs on Colab T4)
+| Class | Precision | Recall | mAP50 | mAP50-95 |
+|---|---:|---:|---:|---:|
+| waiter | 0.902 | 0.962 | 0.985 | 0.842 |
+| table | 0.969 | 0.976 | 0.981 | 0.889 |
+| people | 0.938 | 0.951 | 0.967 | 0.767 |
+| QR code | 0.949 | 0.880 | 0.916 | 0.618 |
+| bowl of food | 0.882 | 0.781 | 0.839 | 0.487 |
+| bag | 0.836 | 0.775 | 0.814 | 0.484 |
+| plate of food | 0.828 | 0.782 | 0.805 | 0.506 |
+| glass | 0.778 | 0.742 | 0.769 | 0.421 |
+| mobile | 0.675 | 0.622 | 0.667 | 0.311 |
+| bottle | 0.711 | 0.530 | 0.597 | 0.282 |
+| cup | 0.685 | 0.316 | 0.550 | 0.229 |
+| menu | 0.618 | 0.600 | 0.530 | 0.473 |
+| napkin | 1.000 | 0.000 | 0.119 | 0.060 |
+| cutlery | 0.221 | 0.068 | 0.042 | 0.011 |
+
+- All 14 classes: mean mAP50 0.684, mAP50-95 0.456.
+- Classes the table-state rules depend on (people, waiter, table, plate of food, bowl of food):
+  mean mAP50 0.915, above the 0.80 target.
+- Cutlery and napkin are small and rare (29 and 5 test boxes); more data and a larger input size would help.
+
+Trained weights: `weights/best.pt`. Per-class table: `results/test_map_per_class.csv`.
+
 ## Table-state rules (`core.TableState`)
-Per frame, each table zone counts **people** (feet point inside the zone) and
+Per frame, each table zone counts **people** (the zone that covers the biggest part of the
+person's box, at least 25%, so seated people whose feet are hidden still count) and
 **dishes** (plate/bowl of food, cup, glass, bottle, cutlery). Waiters are not
 counted, so a waiter serving an empty table does not make it Occupied.
 
@@ -113,6 +139,7 @@ Tests: `python tests/test_states.py`
 | remap_classes.py | Merges the 29 Roboflow classes into 14 |
 | train.py | Fine-tuning (YOLO26s, falls back to YOLO11s/YOLOv8s) |
 | notebooks/train_colab.ipynb | One-click training on Colab |
+| weights/best.pt | Trained detector (YOLO26s, 14 classes) |
 | app.py | Web app (Table Watch): photo, video, saved results |
 | Start Table Watch.bat | Double-click to install (first time) and open the web app on Windows |
 | packages.txt | System packages for Streamlit Community Cloud |

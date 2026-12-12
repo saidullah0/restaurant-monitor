@@ -33,11 +33,24 @@ def zones_from_tables(result, expand=config.TABLE_ZONE_EXPAND):
     return zones
 
 
+def _overlap(poly, box):
+    """Fraction of a box (x1, y1, x2, y2) that lies inside a zone polygon."""
+    x1, y1, x2, y2 = box
+    area = max(1.0, (x2 - x1) * (y2 - y1))
+    rect = np.array([[x1, y1], [x2, y1], [x2, y2], [x1, y2]], dtype=np.float32)
+    hull = cv2.convexHull(poly.astype(np.float32))
+    inter, _ = cv2.intersectConvexConvex(rect, hull)
+    return inter / area
+
+
 def count_in_zones(result, zones):
     """Count people and dishes per table zone for one YOLO result.
 
-    Each detection goes to ONE zone only: the zone that contains its point and
-    whose centre is closest, so overlapping zones do not double count.
+    People: a person belongs to the table zone that covers the biggest part of
+    their box (at least PERSON_MIN_OVERLAP). This works for seated people whose
+    feet are hidden under or in front of the table.
+    Dishes: the zone that contains the dish's centre.
+    Each detection goes to ONE zone only, so overlapping zones do not double count.
     """
     counts = {z: {"people": 0, "dishes": 0} for z in zones}
     centres = {z: poly.mean(axis=0) for z, poly in zones.items()}
@@ -45,15 +58,16 @@ def count_in_zones(result, zones):
         name = result.names[int(box.cls[0])]
         x1, y1, x2, y2 = box.xyxy[0].tolist()
         if name in config.PERSON_NAMES:
-            pt, key = ((x1 + x2) / 2, y2), "people"        # feet point
+            scores = {z: _overlap(poly, (x1, y1, x2, y2)) for z, poly in zones.items()}
+            best = max(scores, key=scores.get, default=None)
+            if best is not None and scores[best] >= config.PERSON_MIN_OVERLAP:
+                counts[best]["people"] += 1
         elif name in config.DISH_NAMES:
-            pt, key = ((x1 + x2) / 2, (y1 + y2) / 2), "dishes"  # centre
-        else:
-            continue
-        hits = [z for z, poly in zones.items() if inside(poly, pt)]
-        if hits:
-            z = min(hits, key=lambda z: np.hypot(*(centres[z] - pt)))
-            counts[z][key] += 1
+            pt = ((x1 + x2) / 2, (y1 + y2) / 2)
+            hits = [z for z, poly in zones.items() if inside(poly, pt)]
+            if hits:
+                z = min(hits, key=lambda z: np.hypot(*(centres[z] - pt)))
+                counts[z]["dishes"] += 1
     return counts
 
 

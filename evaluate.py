@@ -8,6 +8,7 @@
     python evaluate.py map weights/best.pt
 """
 import sys
+from pathlib import Path
 
 import pandas as pd
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
@@ -31,7 +32,7 @@ def eval_states(events_csv, gt_csv):
 
 def eval_map(weights, data="data/dataset.yaml"):
     from ultralytics import YOLO
-    m = YOLO(weights).val(data=data, split="test", plots=True, project="runs", name="test_eval",
+    m = YOLO(weights).val(data=data, split="test", plots=True, project=str(Path("runs").resolve()), name="test_eval",
                           exist_ok=True)
     print("\nmAP50:", round(m.box.map50, 3), "(target >= 0.80)")
     print("mAP50-95:", round(m.box.map, 3))
@@ -44,6 +45,7 @@ def eval_map(weights, data="data/dataset.yaml"):
     table = pd.DataFrame(rows).sort_values("mAP50", ascending=False)
     print("\nPer-class results (test split):")
     print(table.to_string(index=False))
+    Path("outputs").mkdir(exist_ok=True)
     table.to_csv("outputs/test_map_per_class.csv", index=False)
     print("\nSaved outputs/test_map_per_class.csv and plots in runs/test_eval/")
 

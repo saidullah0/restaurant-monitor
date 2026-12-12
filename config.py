@@ -2,7 +2,7 @@
 
 # Use "yolo26n.pt" as in the proposal. If your Ultralytics version cannot
 # download it, fall back to "yolo11n.pt" or "yolov8n.pt".
-MODEL_PATH = "yolo26n.pt"      # after training on Colab: "weights/best.pt"
+MODEL_PATH = "weights/best.pt" # YOLO26s fine-tuned on Restaurant Tables (Colab). Fallback: "yolo26n.pt"
 TRAIN_MODELS = ["yolo26s.pt", "yolo11s.pt", "yolov8s.pt"]   # train.py uses the first that loads
 ZONES_FILE = "zones.json"
 CONF = 0.35                    # detection confidence threshold
@@ -24,6 +24,7 @@ DISH_NAMES = {
 # Table zones can be found automatically from detected tables (web app / --auto).
 TABLE_NAMES = {"table", "dining table"}          # ours + COCO
 TABLE_ZONE_EXPAND = 0.35       # grow each table box by this fraction so the seats are inside
+PERSON_MIN_OVERLAP = 0.25      # a person counts for a table if >= 25% of their box is in its zone
 
 # Colours for each table state: hex for the web app, BGR for OpenCV drawings
 STATE_HEX = {

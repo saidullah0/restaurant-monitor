@@ -350,8 +350,8 @@ with tab_how:
 #### What happens to each frame
 1. **Detect.** YOLO finds people, waiters, tables and tableware.
 2. **Track.** ByteTrack keeps the same ID on each person between frames.
-3. **Place.** Each table gets a zone. A person counts for a table when their feet are inside its zone;
-   a dish counts when its centre is inside.
+3. **Place.** Each table gets a zone. A person counts for the table whose zone covers most of their
+   body (at least a quarter); a dish counts when its centre is inside.
 4. **Decide.** The rules below turn people and dishes into a state.
 5. **Steady.** A state must hold for 3 seconds before the ticket changes, so someone walking past is ignored.
 """)
