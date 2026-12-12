@@ -26,6 +26,25 @@ pip install -r requirements.txt
 8. Evaluate: `python evaluate.py states outputs/clip1_events.csv data/ground_truth.csv`
    and `python evaluate.py map weights/best.pt`
 
+## Dataset
+[Restaurant Tables v4](https://universe.roboflow.com/insper-erh3j/restaurant-tables-ymr9k)
+from Roboflow (CC BY 4.0): 1,544 images at 640x640, 29 classes, YOLO format.
+
+| Split | Images |
+|---|---|
+| train | 1,082 |
+| val | 310 |
+| test | 152 |
+
+Labels are in `data/labels/`. Images are not stored in this repo: download the
+dataset (YOLOv8 format) from the link above and put each split's images in
+`data/images/train`, `data/images/val` and `data/images/test`
+(Roboflow's `valid` folder goes in `val`). Then run `python check_dataset.py`.
+
+Rare classes (fewer than 10 training boxes): basket of food, blue QR code, fork,
+knife, pan of food, pepper, salt, soda can, vase with flower, wine glass.
+Expect low accuracy on these.
+
 ## Files
 | File | Purpose |
 |---|---|

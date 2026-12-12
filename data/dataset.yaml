@@ -1,17 +1,36 @@
-# YOLO dataset config. Edit class names to match your final list.
+# Dataset: Restaurant Tables v4 (Roboflow, CC BY 4.0)
+# https://universe.roboflow.com/insper-erh3j/restaurant-tables-ymr9k
 path: data
 train: images/train
 val: images/val
 test: images/test
 names:
-  0: person
-  1: staff
-  2: customer
-  3: plate
-  4: cup
-  5: glass
+  0: QR code
+  1: bag
+  2: bag with straw
+  3: basket of food
+  4: beer mug
+  5: blue QR code
   6: bottle
-  7: bowl
-  8: cutlery
-  9: food
-  10: menu
+  7: bowl of food
+  8: chopstick
+  9: cup
+  10: fork
+  11: glass
+  12: jug
+  13: knife
+  14: menu
+  15: mobile
+  16: napkin
+  17: pan of food
+  18: people
+  19: pepper
+  20: plate of food
+  21: salt
+  22: soda can
+  23: spoon
+  24: table
+  25: tray of food
+  26: vase with flower
+  27: waiter
+  28: wine glass

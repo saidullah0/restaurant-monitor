@@ -8,12 +8,16 @@ CONF = 0.35                    # detection confidence threshold
 SMOOTH_WINDOW = 30             # frames used for majority-vote smoothing
 
 # Class names (matched by NAME, so it works with the pretrained COCO model
-# and with your own 11-class model).
-PERSON_NAMES = {"person", "staff", "customer"}
+# and with the fine-tuned Restaurant Tables model, see data/dataset.yaml).
+# "waiter" is left out on purpose: a waiter visiting an empty table should not
+# mark it Occupied.
+PERSON_NAMES = {"person", "people", "customer"}
 DISH_NAMES = {
     "cup", "bowl", "bottle", "wine glass", "fork", "knife", "spoon",   # COCO
     "plate", "glass", "cutlery", "food",                                # custom
     "sandwich", "pizza", "cake", "donut", "banana", "apple",            # COCO food
+    "plate of food", "bowl of food", "basket of food", "pan of food",   # Restaurant Tables
+    "tray of food", "beer mug", "chopstick", "jug", "soda can",
 }
 
 # BGR colours for each table state
