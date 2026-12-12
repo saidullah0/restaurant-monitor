@@ -37,7 +37,11 @@ def count_in_zones(result, zones):
 
 
 def classify(people, dishes):
-    """Rule-based table state for ONE frame."""
+    """Rule-based table state for ONE frame (or a single image).
+
+    A single image has no history, so "dishes but nobody there" is reported as
+    Needs cleaning here. For videos, TableState below decides it properly.
+    """
     if people > 0 and dishes > 0:
         return "Eating"
     if people > 0:
@@ -47,16 +51,47 @@ def classify(people, dishes):
     return "Free"
 
 
-class StateSmoother:
-    """Majority vote over the last N frames to stop flickering."""
+class TableState:
+    """Table state over time for one table in a video.
 
-    def __init__(self, window=config.SMOOTH_WINDOW):
-        self.buf = deque(maxlen=window)
+    1. Smoothing: majority vote of the per-frame result over SMOOTH_SECONDS,
+       so one missed detection does not flip the state.
+    2. Rules with memory: dishes with nobody there only mean "Needs cleaning"
+       if people were Eating at this table since it was last Free. A table that
+       is already set with plates/cups before guests arrive stays Free.
+    3. Dwell time: a new state must last MIN_STATE_SECONDS before it is
+       accepted, so someone walking past does not mark the table Occupied.
+    """
+
+    def __init__(self, fps, smooth_s=config.SMOOTH_SECONDS, min_s=config.MIN_STATE_SECONDS):
+        self.buf = deque(maxlen=max(1, round(smooth_s * fps)))
+        self.min_frames = max(1, round(min_s * fps))
         self.state = "Free"
+        self.has_eaten = False
+        self.candidate, self.cand_frames = None, 0
 
-    def update(self, raw_state):
-        self.buf.append(raw_state)
-        self.state = Counter(self.buf).most_common(1)[0][0]
+    def _target(self, observed):
+        if observed == "Needs cleaning" and not self.has_eaten:
+            return "Free"            # table set with dishes, nobody has eaten yet
+        return observed
+
+    def update(self, people, dishes):
+        self.buf.append(classify(people, dishes))
+        target = self._target(Counter(self.buf).most_common(1)[0][0])
+
+        if target == self.state:
+            self.candidate, self.cand_frames = None, 0
+            return self.state
+        if target != self.candidate:
+            self.candidate, self.cand_frames = target, 0
+        self.cand_frames += 1
+        if self.cand_frames >= self.min_frames:
+            self.state = target
+            self.candidate, self.cand_frames = None, 0
+            if target == "Eating":
+                self.has_eaten = True
+            elif target == "Free":
+                self.has_eaten = False   # table cleared: start a new cycle
         return self.state
 
 

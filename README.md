@@ -14,47 +14,89 @@ pip install -r requirements.txt
 ```
 
 ## Workflow
-1. Put a clip in `data/videos/` (or an image in `data/images/`).
-2. Define table zones once: `python define_zones.py data/videos/clip1.mp4`
-3. Image: `python process_image.py data/images/frame1.jpg`
+1. **Train on Colab (GPU):** open
+   [`notebooks/train_colab.ipynb`](https://colab.research.google.com/github/saidullah0/restaurant-monitor/blob/main/notebooks/train_colab.ipynb),
+   set Runtime → T4 GPU, Run all. Download `results.zip`, put `best.pt` in `weights/`,
+   and set `MODEL_PATH = "weights/best.pt"` in `config.py`.
+2. Put a restaurant clip in `data/videos/`.
+3. Define table zones once: `python define_zones.py data/videos/clip1.mp4`
 4. Video: `python process_video.py data/videos/clip1.mp4`
+   (image: `python process_image.py path/to/frame.jpg`)
 5. KPIs: `python kpis.py outputs/clip1_events.csv`
-6. Results page: `streamlit run app.py`
-7. Fine-tune: label data into `data/images/{train,val,test}` and `data/labels/{train,val,test}`,
-   run `python check_dataset.py`, then `python train.py`,
-   copy best weights to `weights/best.pt`, set `MODEL_PATH` in `config.py`.
-8. Evaluate: `python evaluate.py states outputs/clip1_events.csv data/ground_truth.csv`
-   and `python evaluate.py map weights/best.pt`
+6. Label the true states: `python label_ground_truth.py data/videos/clip1.mp4 5`
+7. Evaluate:
+   - Table states: `python evaluate.py states outputs/clip1_events.csv data/ground_truth.csv`
+   - Detection: `python evaluate.py map weights/best.pt` (per-class table saved to `outputs/`)
+8. Results page: `streamlit run app.py`
 
 ## Dataset
 [Restaurant Tables v4](https://universe.roboflow.com/insper-erh3j/restaurant-tables-ymr9k)
-from Roboflow (CC BY 4.0): 1,544 images at 640x640, 29 classes, YOLO format.
+from Roboflow (CC BY 4.0): 1,544 images at 640x640, YOLO format.
+Images are in `data/images/`, labels in `data/labels/`. Check with `python check_dataset.py`.
 
-| Split | Images |
-|---|---|
-| train | 1,082 |
-| val | 310 |
-| test | 152 |
+The original 29 classes were merged into 14 with `remap_classes.py`, because ten
+classes had fewer than 10 training boxes:
+fork/knife/spoon/chopstick → cutlery; beer mug/wine glass → glass;
+soda can/jug → bottle; basket/pan/tray of food → plate of food;
+blue QR code → QR code; bag with straw → bag; salt, pepper and vase removed (24 boxes).
 
-Images are in `data/images/` and labels in `data/labels/`, ready to train.
-Run `python check_dataset.py` to verify them.
+| Class | Train | Val | Test |
+|---|---:|---:|---:|
+| people | 3513 | 891 | 486 |
+| waiter | 691 | 204 | 106 |
+| table | 4772 | 1196 | 581 |
+| plate of food | 763 | 224 | 110 |
+| bowl of food | 715 | 145 | 96 |
+| cup | 224 | 59 | 19 |
+| glass | 508 | 125 | 66 |
+| bottle | 127 | 25 | 14 |
+| cutlery | 240 | 51 | 29 |
+| menu | 49 | 24 | 10 |
+| QR code | 980 | 267 | 127 |
+| mobile | 414 | 89 | 37 |
+| bag | 357 | 88 | 40 |
+| napkin | 55 | 12 | 5 |
 
-Rare classes (fewer than 10 training boxes): basket of food, blue QR code, fork,
-knife, pan of food, pepper, salt, soda can, vase with flower, wine glass.
-Expect low accuracy on these.
+Images: train 1,082, val 310, test 152. No image appears in more than one split.
+
+## Table-state rules (`core.TableState`)
+Per frame, each table zone counts **people** (feet point inside the zone) and
+**dishes** (plate/bowl of food, cup, glass, bottle, cutlery). Waiters are not
+counted, so a waiter serving an empty table does not make it Occupied.
+
+| People | Dishes | State |
+|---|---|---|
+| yes | no | Occupied |
+| yes | yes | Eating |
+| no | yes | Needs cleaning, **only if the table was Eating before**; otherwise Free (table already set) |
+| no | no | Free |
+
+On top of that:
+- **Smoothing:** majority vote over `SMOOTH_SECONDS` (1 s) so a missed detection does not flip the state.
+- **Dwell time:** a new state must last `MIN_STATE_SECONDS` (3 s), so someone walking past is ignored.
+
+Tests: `python tests/test_states.py`
 
 ## Files
 | File | Purpose |
 |---|---|
-| config.py | Model path, thresholds, class names, colours |
-| core.py | Zones, counting, state rules, smoothing, drawing |
+| config.py | Model paths, thresholds, class names, colours |
+| core.py | Zones, counting, table-state rules, drawing |
 | define_zones.py | Click table corners and save `zones.json` |
 | process_image.py / process_video.py | Main pipelines |
 | kpis.py | KPIs from the event log |
-| evaluate.py | Accuracy, F1, mAP |
+| label_ground_truth.py | Hand-label true table states for evaluation |
+| evaluate.py | Table-state accuracy/F1, detection mAP per class |
 | check_dataset.py | Checks images/labels before training |
-| train.py | Fine-tuning |
+| remap_classes.py | Merges the 29 Roboflow classes into 14 |
+| train.py | Fine-tuning (YOLO26s, falls back to YOLO11s/YOLOv8s) |
+| notebooks/train_colab.ipynb | One-click training on Colab |
 | app.py | Streamlit results page |
+
+## Limitations
+- The training photos come from Roboflow, not from our camera; accuracy can drop on footage with a different angle or lighting.
+- Rules are hand-written; unusual cases can still be misread (e.g. a guest who only orders a drink and leaves the cup: the table is Eating, then Needs cleaning, which is correct, but a table where dishes are delivered after guests leave stays Free).
+- Small, rare objects (menu, napkin, cutlery) are harder to detect than people and tables.
 
 ## Tips
 - Draw each table zone large enough to include the seats, so people's feet fall inside it.

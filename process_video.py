@@ -14,7 +14,7 @@ import pandas as pd
 from ultralytics import YOLO
 
 import config
-from core import StateSmoother, classify, count_in_zones, draw_zones, load_zones
+from core import TableState, count_in_zones, draw_zones, load_zones
 
 
 def main(src):
@@ -26,10 +26,11 @@ def main(src):
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     stem = Path(src).stem
+    Path("outputs").mkdir(exist_ok=True)
     out_video = f"outputs/{stem}_annotated.mp4"
     writer = cv2.VideoWriter(out_video, cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
 
-    smoothers = {z: StateSmoother() for z in zones}
+    tables = {z: TableState(fps) for z in zones}
     current = {z: "Free" for z in zones}
     events = [dict(time_s=0.0, table=z, event="START", state="Free") for z in zones]
 
@@ -44,7 +45,7 @@ def main(src):
 
         counts = count_in_zones(res, zones)
         for z, c in counts.items():
-            new = smoothers[z].update(classify(c["people"], c["dishes"]))
+            new = tables[z].update(c["people"], c["dishes"])
             if new != current[z]:
                 events.append(dict(time_s=round(t, 2), table=z,
                                    event="STATE_CHANGE", state=new))

@@ -16,6 +16,8 @@ def main(path):
     model = YOLO(config.MODEL_PATH)
     zones = load_zones()
     img = cv2.imread(path)
+    if img is None:
+        sys.exit(f"Could not read {path}")
     res = model.predict(img, conf=config.CONF, verbose=False)[0]
 
     counts = count_in_zones(res, zones)
@@ -23,6 +25,7 @@ def main(path):
     print("Table states:", states)
 
     out = draw_zones(res.plot(), zones, states)
+    Path("outputs").mkdir(exist_ok=True)
     out_path = Path("outputs") / f"{Path(path).stem}_annotated.jpg"
     cv2.imwrite(str(out_path), out)
     print("Saved", out_path)
