@@ -109,6 +109,15 @@ Images: train 1,082, val 310, test 152. No image appears in more than one split.
 
 Trained weights: `weights/best.pt`. Per-class table: `results/test_map_per_class.csv`.
 
+## Adding more data
+```bash
+python merge_datasets.py path/to/roboflow_export cafe2            # dry run: shows class mapping
+python merge_datasets.py path/to/roboflow_export cafe2 --apply    # copy into data/
+python fill_missing_labels.py cafe2 "table,plate of food"         # only classes it did not label
+python check_dataset.py
+```
+Then retrain in Colab (choose `MODEL` and `IMGSZ` in the Settings cell).
+
 ## Table-state rules (`core.TableState`)
 Per frame, each table zone counts **people** (the zone that covers the biggest part of the
 person's box, at least 25%, so seated people whose feet are hidden still count) and
@@ -140,6 +149,8 @@ Tests: `python tests/test_states.py`
 | evaluate.py | Table-state accuracy/F1, detection mAP per class |
 | check_dataset.py | Checks images/labels before training |
 | remap_classes.py | Merges the 29 Roboflow classes into 14 |
+| merge_datasets.py | Adds another YOLO/Roboflow dataset, mapping its class names to ours |
+| fill_missing_labels.py | Pseudo-labels classes an added dataset did not annotate |
 | train.py | Fine-tuning (YOLO26s, falls back to YOLO11s/YOLOv8s) |
 | notebooks/train_colab.ipynb | One-click training on Colab |
 | weights/best.pt | Trained detector (YOLO26s, 14 classes) |
