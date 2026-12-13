@@ -31,6 +31,12 @@ Opens **Table Watch** in your browser at http://localhost:8501:
 - **Saved results:** reopen clips you already checked, with no waiting.
 - **How it works:** the pipeline and the rules, for the presentation.
 
+**Demo video:** `data/videos/demo_restaurant_cctv.mp4` is a 3-minute time-lapse (22 real minutes, 12:39 to
+13:01) rebuilt from the 1,080 Table Occupancy CCTV frames, with table zones in
+`data/videos/demo_restaurant_cctv_zones.json` (made from the hand-labelled tables). The app uses
+those zones automatically when this video is uploaded. These frames are also training data, so use
+this video for the demo only; measure accuracy on a video the model has never seen.
+
 Tables are found automatically from the detected tables. The trained model knows CCTV-style views
 like the dataset; for very different photos (for example top-down shots of wooden tables) it can find
 no tables (a domain gap). Then the app switches to the general `weights/yolo26s.pt` model for that

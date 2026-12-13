@@ -324,7 +324,12 @@ with tab_vid:
                 live_frame.image(to_rgb(frame), width="stretch")
 
         try:
-            res = run_video(tmp, model_path, zones_for(zone_mode), conf, stride,
+            saved = Path("data/videos") / f"{Path(vfile.name).stem}_zones.json"
+            zones = zones_for(zone_mode)
+            if zone_mode == "auto" and saved.exists():
+                zones = load_zones(str(saved))
+                st.info(f"Using the table zones saved for this video ({saved.name}).")
+            res = run_video(tmp, model_path, zones, conf, stride,
                             name=Path(vfile.name).stem, on_progress=progress,
                             fallback=config.FALLBACK_MODEL if use_backup else None)
             st.session_state.video_result = res
