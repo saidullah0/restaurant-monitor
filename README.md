@@ -55,36 +55,41 @@ after training, pick `weights/best.pt`. The font is bundled, so the app works of
 8. Web app: `streamlit run app.py`
 
 ## Dataset
-[Restaurant Tables v4](https://universe.roboflow.com/insper-erh3j/restaurant-tables-ymr9k)
-from Roboflow (CC BY 4.0): 1,544 images at 640x640, YOLO format.
-Images are in `data/images/`, labels in `data/labels/`. Check with `python check_dataset.py`.
+Three Roboflow Universe datasets (all CC BY 4.0), merged into 14 classes:
 
-The original 29 classes were merged into 14 with `remap_classes.py`, because ten
+| Source | Images | What it adds | File prefix |
+|---|---:|---|---|
+| [Restaurant Tables v4](https://universe.roboflow.com/insper-erh3j/restaurant-tables-ymr9k) | 1,544 | CCTV café: people, waiters, tables, food and tableware (29 classes merged into 14) | none |
+| [Table Occupancy v1](https://universe.roboflow.com/abhirams-workspace-ati4y/table-occupancy-qomhy/dataset/1) | 1,836 | A second restaurant and camera angle: people and tables | `occ_` |
+| [Dining Tables v2](https://universe.roboflow.com/jade-arwen/dining-tables/dataset/2) | 182 | Many table shapes and settings | `din_` |
+
+| Split | Images | People | Waiter | Table | Plate of food | Bowl of food |
+|---|---:|---:|---:|---:|---:|---:|
+| train | 2,720 | 18,582 | 691 | 19,603 | 766 | 735 |
+| val | 556 | 3,250 | 204 | 3,355 | 224 | 148 |
+| test | 286 | 1,700 | 106 | 1,657 | 112 | 102 |
+
+How the extra datasets were added (`merge_datasets.py`, `fill_missing_labels.py`):
+- Class names mapped to ours (Person → people, Table / Dining-Tables → table); polygon labels converted to boxes.
+- Classes a source does not annotate were pseudo-labelled with the trained model and the general
+  YOLO26s at confidence ≥ 0.5, so they are not learned as background: Dining Tables got 14 people,
+  29 bowls, 38 glasses, 16 cups, 5 bottles and 1 plate. In Table Occupancy the models found only
+  4 plates of food and no waiters; its tables are mostly set with empty plates, which correctly stay
+  unlabelled.
+- Original labels were never removed. Remaining gap: Table Occupancy labels staff as "Person", and
+  glasses/cutlery on its set tables are unlabelled.
+
+The 29 original Restaurant Tables classes were merged into 14 with `remap_classes.py`, because ten
 classes had fewer than 10 training boxes:
 fork/knife/spoon/chopstick → cutlery; beer mug/wine glass → glass;
 soda can/jug → bottle; basket/pan/tray of food → plate of food;
 blue QR code → QR code; bag with straw → bag; salt, pepper and vase removed (24 boxes).
 
-| Class | Train | Val | Test |
-|---|---:|---:|---:|
-| people | 3513 | 891 | 486 |
-| waiter | 691 | 204 | 106 |
-| table | 4772 | 1196 | 581 |
-| plate of food | 763 | 224 | 110 |
-| bowl of food | 715 | 145 | 96 |
-| cup | 224 | 59 | 19 |
-| glass | 508 | 125 | 66 |
-| bottle | 127 | 25 | 14 |
-| cutlery | 240 | 51 | 29 |
-| menu | 49 | 24 | 10 |
-| QR code | 980 | 267 | 127 |
-| mobile | 414 | 89 | 37 |
-| bag | 357 | 88 | 40 |
-| napkin | 55 | 12 | 5 |
+Check everything with `python check_dataset.py`.
 
-Images: train 1,082, val 310, test 152. No image appears in more than one split.
+## Results
 
-## Results (test split, YOLO26s, 100 epochs on Colab T4)
+### Model v1 (YOLO26s, 640 px, Restaurant Tables only) on its own test split
 | Class | Precision | Recall | mAP50 | mAP50-95 |
 |---|---:|---:|---:|---:|
 | waiter | 0.902 | 0.962 | 0.985 | 0.842 |
@@ -107,7 +112,19 @@ Images: train 1,082, val 310, test 152. No image appears in more than one split.
   mean mAP50 0.915, above the 0.80 target.
 - Cutlery and napkin are small and rare (29 and 5 test boxes); more data and a larger input size would help.
 
-Trained weights: `weights/best.pt`. Per-class table: `results/test_map_per_class.csv`.
+Trained weights: `weights/v1_yolo26s_640.pt` (also the current `weights/best.pt`).
+Per-class table: `results/test_map_per_class.csv`.
+
+### Domain gap: model v1 on the new test subsets
+| Test subset | Images | People mAP50 | Table mAP50 |
+|---|---:|---:|---:|
+| Original café | 152 | 0.967 | 0.981 |
+| New restaurant (Table Occupancy) | 108 | 0.248 | 0.007 |
+| Home dining tables | 26 | 0.653 | 0.042 |
+
+Model v1 is excellent on the camera it was trained on and nearly blind to tables elsewhere, which
+is why the two extra datasets were added. Compare a retrained model with
+`python evaluate.py compare weights/v1_yolo26s_640.pt weights/best.pt` (`results/baseline_v1_by_subset.csv`).
 
 ## Adding more data
 ```bash

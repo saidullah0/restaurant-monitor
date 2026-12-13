@@ -2,6 +2,7 @@
 
 Usage:
     python fill_missing_labels.py short_name "table,plate of food,bowl of food"  [--conf 0.5]
+    python fill_missing_labels.py short_name "plate of food" --relabel-waiters
 
 For every image whose name starts with short_name_ in data/images/*, the trained
 model (weights/best.pt) and the general COCO model (weights/yolo26s.pt) predict
@@ -10,6 +11,10 @@ same class are added to the label file. Original labels are never changed.
 
 Only fill classes the source dataset does NOT label: for classes it does label,
 a missing box means "not there", not "forgot".
+
+--relabel-waiters: for datasets that label staff as "Person", a "people" box
+becomes "waiter" when the trained model sees a waiter there with confidence
+>= 0.6 and the boxes overlap (IoU >= 0.6).
 """
 import argparse
 from collections import Counter
@@ -47,10 +52,11 @@ def predict(model, img, conf, mapping):
     return out
 
 
-def main(short, classes, conf=0.5):
+def main(short, classes, conf=0.5, relabel_waiters=False):
     want = {OURS.index(c.strip()) for c in classes.split(",") if c.strip()}
-    if not want:
+    if not want and not relabel_waiters:
         raise SystemExit("Name at least one class to fill.")
+    people, waiter = OURS.index("people"), OURS.index("waiter")
     models = [(YOLO("weights/best.pt"), {n: n for n in OURS}),
               (YOLO("weights/yolo26s.pt"), COCO_TO_OURS)]
     added, files = Counter(), 0
@@ -58,14 +64,24 @@ def main(short, classes, conf=0.5):
         lbl = Path(str(img.parent).replace("images", "labels", 1)) / f"{img.stem}.txt"
         lines = lbl.read_text().splitlines() if lbl.exists() else []
         boxes = [(int(l.split()[0]), [float(v) for v in l.split()[1:5]]) for l in lines if l.strip()]
-        preds = [p for m, mp in models for p in predict(m, img, conf, mp) if p[0] in want]
+        own = predict(models[0][0], img, min(conf, 0.6), models[0][1])
+        changed = 0
+        if relabel_waiters:
+            waiters = [b for c, b, s in own if c == waiter and s >= 0.6]
+            for k, (c, b) in enumerate(boxes):
+                if c == people and any(iou(b, w) >= 0.6 for w in waiters):
+                    boxes[k] = (waiter, b)
+                    changed += 1
+            added["people -> waiter"] += changed
+        preds = [p for p in own if p[0] in want and p[2] >= conf]
+        preds += [p for p in predict(models[1][0], img, conf, models[1][1]) if p[0] in want]
         preds.sort(key=lambda p: -p[2])
         new = []
         for c, box, _ in preds:
             if all(not (c == c2 and iou(box, b2) > 0.5) for c2, b2 in boxes + new):
                 new.append((c, box))
-        if new:
-            lines += [f"{c} " + " ".join(f"{v:.6f}" for v in box) for c, box in new]
+        if new or changed:
+            lines = [f"{c} " + " ".join(f"{v:.6f}" for v in box) for c, box in boxes + new]
             lbl.write_text("\n".join(lines) + "\n")
             files += 1
             for c, _ in new:
@@ -78,5 +94,6 @@ if __name__ == "__main__":
     ap.add_argument("short_name")
     ap.add_argument("classes")
     ap.add_argument("--conf", type=float, default=0.5)
+    ap.add_argument("--relabel-waiters", action="store_true")
     a = ap.parse_args()
-    main(a.short_name, a.classes, a.conf)
+    main(a.short_name, a.classes, a.conf, a.relabel_waiters)

@@ -38,7 +38,7 @@ SYNONYMS = {
     "waiter": "waiter", "waitress": "waiter", "server": "waiter", "staff": "waiter", "employee": "waiter",
     "worker": "waiter",
     "table": "table", "tables": "table", "dining table": "table", "dining-table": "table",
-    "dining_table": "table", "empty table": "table", "occupied table": "table", "dirty table": "table",
+    "dining_table": "table", "dining-tables": "table", "dining tables": "table", "empty table": "table", "occupied table": "table", "dirty table": "table",
     "clean table": "table",
     "plate of food": "plate of food", "plate": "plate of food", "food": "plate of food",
     "dish": "plate of food", "meal": "plate of food", "pizza": "plate of food", "sandwich": "plate of food",
