@@ -175,7 +175,8 @@ Tests: `python tests/test_states.py`
 | merge_datasets.py | Adds another YOLO/Roboflow dataset, mapping its class names to ours |
 | fill_missing_labels.py | Pseudo-labels classes an added dataset did not annotate |
 | train.py | Fine-tuning (YOLO26s, falls back to YOLO11s/YOLOv8s) |
-| notebooks/train_colab.ipynb | One-click training on Colab |
+| notebooks/train_colab.ipynb | One-click training on Colab (saves to Google Drive, can resume) |
+| notebooks/train_kaggle.ipynb | Training on Kaggle (GPU T4 x2 or P100, runs in the background) |
 | weights/best.pt | Trained detector (YOLO26s, 14 classes) |
 | weights/yolo26s.pt | General pretrained YOLO26s (COCO), backup for unfamiliar photos |
 | app.py | Web app (Table Watch): photo, video, saved results |

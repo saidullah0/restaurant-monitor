@@ -6,6 +6,7 @@ Usage:
     python train.py --model yolo26m.pt --imgsz 960    (bigger model, bigger images)
     python train.py --project /content/drive/MyDrive/table_watch_runs   (save checkpoints to Drive)
     python train.py --resume /content/drive/MyDrive/table_watch_runs/restaurant/weights/last.pt
+    python train.py --model yolo26m.pt --device 0,1 --batch 32       (Kaggle with 2 x T4)
 
 When it finishes, the best weights are copied to weights/best.pt.
 Then set MODEL_PATH = "weights/best.pt" in config.py.
@@ -44,14 +45,15 @@ def resume(last):
     finish(model)
 
 
-def main(epochs=100, model_name=None, imgsz=640, batch=-1, project="runs"):
+def main(epochs=100, model_name=None, imgsz=640, batch=-1, project="runs", device=None):
     model = load_model([model_name] if model_name else None)
     model.train(
         data="data/dataset.yaml",
         epochs=epochs,
         patience=25,          # stop early if val mAP stops improving
         imgsz=imgsz,          # 960 helps small objects (cups, cutlery) but is ~2x slower
-        batch=batch,          # -1 = pick the largest batch that fits the GPU
+        batch=batch,          # -1 = pick the largest batch that fits the GPU (one GPU only)
+        device=device,        # None = automatic; "0,1" = two GPUs (Kaggle T4 x2)
         cos_lr=True,
         close_mosaic=10,
         project=str(Path(project).resolve()),  # absolute (new Ultralytics adds runs/detect/ otherwise);
@@ -72,8 +74,9 @@ if __name__ == "__main__":
     ap.add_argument("--batch", type=int, default=-1)
     ap.add_argument("--project", default="runs", help="folder for the run; use Google Drive on Colab")
     ap.add_argument("--resume", default=None, help="path to last.pt of a stopped run")
+    ap.add_argument("--device", default=None, help='e.g. 0, or "0,1" for two GPUs (then set --batch 32)')
     a = ap.parse_args()
     if a.resume:
         resume(a.resume)
     else:
-        main(a.epochs, a.model, a.imgsz, a.batch, a.project)
+        main(a.epochs, a.model, a.imgsz, a.batch, a.project, a.device)
