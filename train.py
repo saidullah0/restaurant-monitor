@@ -4,6 +4,8 @@ Usage:
     python train.py                                   (YOLO26s, 640 px, 100 epochs)
     python train.py 30                                (quick run, 30 epochs)
     python train.py --model yolo26m.pt --imgsz 960    (bigger model, bigger images)
+    python train.py --project /content/drive/MyDrive/table_watch_runs   (save checkpoints to Drive)
+    python train.py --resume /content/drive/MyDrive/table_watch_runs/restaurant/weights/last.pt
 
 When it finishes, the best weights are copied to weights/best.pt.
 Then set MODEL_PATH = "weights/best.pt" in config.py.
@@ -27,7 +29,22 @@ def load_model(names=None):
     sys.exit("No model could be loaded. Update ultralytics: pip install -U ultralytics")
 
 
-def main(epochs=100, model_name=None, imgsz=640, batch=-1):
+def finish(model):
+    best = Path(model.trainer.best)
+    Path("weights").mkdir(exist_ok=True)
+    shutil.copy(best, "weights/best.pt")
+    print(f"\nCopied {best} -> weights/best.pt")
+    print('Now set MODEL_PATH = "weights/best.pt" in config.py')
+
+
+def resume(last):
+    """Continue a stopped training run from its last.pt checkpoint (same settings, same epoch)."""
+    model = YOLO(last)
+    model.train(resume=True)
+    finish(model)
+
+
+def main(epochs=100, model_name=None, imgsz=640, batch=-1, project="runs"):
     model = load_model([model_name] if model_name else None)
     model.train(
         data="data/dataset.yaml",
@@ -37,16 +54,13 @@ def main(epochs=100, model_name=None, imgsz=640, batch=-1):
         batch=batch,          # -1 = pick the largest batch that fits the GPU
         cos_lr=True,
         close_mosaic=10,
-        project=str(Path("runs").resolve()),   # absolute: new Ultralytics adds runs/detect/ otherwise
+        project=str(Path(project).resolve()),  # absolute (new Ultralytics adds runs/detect/ otherwise);
+                                               # last.pt is written every epoch, so a stopped run can resume
         name="restaurant",
         exist_ok=True,
         plots=True,           # training curves, confusion matrix, PR curves for the report
     )
-    best = Path(model.trainer.best)
-    Path("weights").mkdir(exist_ok=True)
-    shutil.copy(best, "weights/best.pt")
-    print(f"\nCopied {best} -> weights/best.pt")
-    print('Now set MODEL_PATH = "weights/best.pt" in config.py')
+    finish(model)
 
 
 if __name__ == "__main__":
@@ -56,5 +70,10 @@ if __name__ == "__main__":
     ap.add_argument("--model", default=None, help="e.g. yolo26s.pt, yolo26m.pt (default: config.TRAIN_MODELS)")
     ap.add_argument("--imgsz", type=int, default=640)
     ap.add_argument("--batch", type=int, default=-1)
+    ap.add_argument("--project", default="runs", help="folder for the run; use Google Drive on Colab")
+    ap.add_argument("--resume", default=None, help="path to last.pt of a stopped run")
     a = ap.parse_args()
-    main(a.epochs, a.model, a.imgsz, a.batch)
+    if a.resume:
+        resume(a.resume)
+    else:
+        main(a.epochs, a.model, a.imgsz, a.batch, a.project)
