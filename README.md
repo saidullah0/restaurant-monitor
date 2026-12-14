@@ -132,6 +132,28 @@ Model v1 is excellent on the camera it was trained on and nearly blind to tables
 is why the two extra datasets were added. Compare a retrained model with
 `python evaluate.py compare weights/v1_yolo26s_640.pt weights/best.pt` (`results/baseline_v1_by_subset.csv`).
 
+## Training recipe v3 (augmentation, balancing, tuning, more data)
+Everything is switched on from the **Settings** cell of `notebooks/train_colab.ipynb` or `notebooks/train_kaggle.ipynb`.
+
+| Part | What it does | File |
+|---|---|---|
+| CCTV augmentation | Brightness ±50%, small rotation/perspective/shear, scale 0.4 to 1.6, mixup 0.1, mosaic off for the last 15 epochs; camera effects with Albumentations: blur, motion blur, sensor noise, JPEG quality 35 to 90, contrast, gamma, CLAHE, greyscale | `recipes.py` |
+| Rare-class oversampling | Training images with rare classes are shown up to 4 times per epoch (repeat = ceil(√(1500 / boxes)), max 4); validation and test are untouched | `recipes.py` |
+| More data from COCO | About 1,000 COCO 2017 photos with a dining table and people, ranked by tableware; adds thousands of cups, glasses, bottles and cutlery; plates of food and waiters pseudo-labelled | `add_coco_subset.py` |
+| Hyperparameter tuning | Optional genetic search (20 trials × 15 epochs, 30% of data, YOLO26n) starting from the CCTV recipe; best settings reused for the real training | `train.py --tune` |
+
+```bash
+python add_coco_subset.py 1000                     # needs internet (Colab/Kaggle)
+python train.py 15 --tune --iterations 20          # optional, writes runs/tune/best_hyperparameters.yaml
+python train.py 50 --model yolo26m.pt --recipe v3 [--hyp runs/tune/best_hyperparameters.yaml]
+python evaluate.py compare weights/v1_yolo26s_640.pt weights/best.pt
+```
+
+More Roboflow datasets worth adding with `merge_datasets.py` (download as YOLOv8):
+- [Ramada](https://universe.roboflow.com/akash-tt3fk/ramada-bytez): waiters and food in restaurant surveillance footage.
+- [Restaurant Objects](https://universe.roboflow.com/datalytica-tech/restaurant-objects): 1,838 images of bottles, cups and plates (CC BY 4.0).
+- [SENUS](https://universe.roboflow.com/b-harald/senus): customers, staff and dirty tables.
+
 ## Adding more data
 ```bash
 python merge_datasets.py path/to/roboflow_export cafe2            # dry run: shows class mapping
@@ -172,6 +194,8 @@ Tests: `python tests/test_states.py`
 | evaluate.py | Table-state accuracy/F1, detection mAP per class |
 | check_dataset.py | Checks images/labels before training |
 | remap_classes.py | Merges the 29 Roboflow classes into 14 |
+| recipes.py | Training recipe v3: CCTV augmentation and rare-class oversampling |
+| add_coco_subset.py | Adds restaurant-like COCO 2017 photos (run in Colab/Kaggle) |
 | merge_datasets.py | Adds another YOLO/Roboflow dataset, mapping its class names to ours |
 | fill_missing_labels.py | Pseudo-labels classes an added dataset did not annotate |
 | train.py | Fine-tuning (YOLO26s, falls back to YOLO11s/YOLOv8s) |

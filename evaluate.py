@@ -9,7 +9,7 @@
     python evaluate.py compare weights/old.pt weights/best.pt   (per test subset, old vs new)
 
    Test subsets (by file-name prefix): original = Restaurant Tables v4,
-   occ = Table Occupancy v1, din = Dining Tables v2.
+   occ = Table Occupancy v1, din = Dining Tables v2, coco = COCO restaurant subset.
 """
 import sys
 from pathlib import Path
@@ -34,8 +34,8 @@ def eval_states(events_csv, gt_csv):
     print(confusion_matrix(y_true, y_pred, labels=labels))
 
 
-SUBSETS = {"original": None, "occ": "occ_", "din": "din_"}
-OTHER_PREFIXES = ("occ_", "din_")
+SUBSETS = {"original": None, "occ": "occ_", "din": "din_", "coco": "coco_"}
+OTHER_PREFIXES = ("occ_", "din_", "coco_")
 
 
 def subset_yaml(subset, data="data/dataset.yaml"):

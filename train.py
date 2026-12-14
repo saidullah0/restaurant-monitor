@@ -7,6 +7,9 @@ Usage:
     python train.py --project /content/drive/MyDrive/table_watch_runs   (save checkpoints to Drive)
     python train.py --resume /content/drive/MyDrive/table_watch_runs/restaurant/weights/last.pt
     python train.py --model yolo26m.pt --device 0,1 --batch 32       (Kaggle with 2 x T4)
+    python train.py 60 --model yolo26m.pt --recipe v3                  (v3: augmentation + oversampling)
+    python train.py 15 --tune --iterations 20                          (search hyperparameters)
+    python train.py 60 --model yolo26m.pt --recipe v3 --hyp runs/tune/best_hyperparameters.yaml
 
 When it finishes, the best weights are copied to weights/best.pt.
 Then set MODEL_PATH = "weights/best.pt" in config.py.
@@ -45,24 +48,56 @@ def resume(last):
     finish(model)
 
 
-def main(epochs=100, model_name=None, imgsz=640, batch=-1, project="runs", device=None):
+def main(epochs=100, model_name=None, imgsz=640, batch=-1, project="runs", device=None,
+         recipe=None, hyp=None, name="restaurant", fraction=1.0):
+    """Train. recipe="v3" adds CCTV augmentation + rare-class oversampling (see recipes.py).
+    hyp: a best_hyperparameters.yaml from tune(), used instead of the recipe's settings."""
+    data, extra = "data/dataset.yaml", dict(cos_lr=True, close_mosaic=10)
+    if recipe == "v3":
+        import recipes
+        data, _ = recipes.balanced_dataset()
+        extra = dict(cos_lr=True, **recipes.CCTV_HYP)
+        aug = recipes.cctv_augmentations()
+        if aug:
+            extra["augmentations"] = aug
+    if hyp:
+        import recipes
+        extra.update({k: v for k, v in recipes.load_hyp(hyp).items()})
     model = load_model([model_name] if model_name else None)
     model.train(
-        data="data/dataset.yaml",
+        data=data,
         epochs=epochs,
         patience=25,          # stop early if val mAP stops improving
         imgsz=imgsz,          # 960 helps small objects (cups, cutlery) but is ~2x slower
         batch=batch,          # -1 = pick the largest batch that fits the GPU (one GPU only)
         device=device,        # None = automatic; "0,1" = two GPUs (Kaggle T4 x2)
-        cos_lr=True,
-        close_mosaic=10,
+        fraction=fraction,
         project=str(Path(project).resolve()),  # absolute (new Ultralytics adds runs/detect/ otherwise);
                                                # last.pt is written every epoch, so a stopped run can resume
-        name="restaurant",
+        name=name,
         exist_ok=True,
         plots=True,           # training curves, confusion matrix, PR curves for the report
+        **extra,
     )
     finish(model)
+
+
+def tune(model_name="yolo26n.pt", iterations=20, epochs=15, fraction=0.3, project="runs"):
+    """Search augmentation and learning-rate settings (genetic evolution).
+
+    Runs `iterations` short trainings on a fraction of the data with a small model,
+    and writes <project>/tune/best_hyperparameters.yaml. Pass that file to
+    train.py --hyp for the real training. Slow: about iterations x epochs x (time per epoch).
+    """
+    import recipes
+    data, _ = recipes.balanced_dataset()
+    model = YOLO(model_name)
+    start = {k: v for k, v in recipes.CCTV_HYP.items() if k not in ("erasing", "close_mosaic")}
+    model.tune(data=data, epochs=epochs, iterations=iterations, fraction=fraction, imgsz=640,
+               optimizer="AdamW", plots=False, save=False, val=True,
+               project=str(Path(project).resolve()), name="tune", exist_ok=True,
+               **start)              # search starts from the CCTV recipe, not the defaults
+    print(f"\nBest settings: {Path(project).resolve()}/tune/best_hyperparameters.yaml")
 
 
 if __name__ == "__main__":
@@ -75,8 +110,16 @@ if __name__ == "__main__":
     ap.add_argument("--project", default="runs", help="folder for the run; use Google Drive on Colab")
     ap.add_argument("--resume", default=None, help="path to last.pt of a stopped run")
     ap.add_argument("--device", default=None, help='e.g. 0, or "0,1" for two GPUs (then set --batch 32)')
+    ap.add_argument("--recipe", default=None, choices=[None, "v3"], help="v3 = CCTV augmentation + oversampling")
+    ap.add_argument("--hyp", default=None, help="best_hyperparameters.yaml from --tune")
+    ap.add_argument("--name", default="restaurant")
+    ap.add_argument("--fraction", type=float, default=1.0, help="use part of the training data (tests)")
+    ap.add_argument("--tune", action="store_true", help="search hyperparameters instead of training")
+    ap.add_argument("--iterations", type=int, default=20, help="--tune: number of trials")
     a = ap.parse_args()
     if a.resume:
         resume(a.resume)
+    elif a.tune:
+        tune(a.model or "yolo26n.pt", a.iterations, a.epochs, project=a.project)
     else:
-        main(a.epochs, a.model, a.imgsz, a.batch, a.project, a.device)
+        main(a.epochs, a.model, a.imgsz, a.batch, a.project, a.device, a.recipe, a.hyp, a.name, a.fraction)
