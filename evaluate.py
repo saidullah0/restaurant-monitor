@@ -34,8 +34,9 @@ def eval_states(events_csv, gt_csv):
     print(confusion_matrix(y_true, y_pred, labels=labels))
 
 
-SUBSETS = {"original": None, "occ": "occ_", "din": "din_", "coco": "coco_"}
-OTHER_PREFIXES = ("occ_", "din_", "coco_")
+SUBSETS = {"original": None, "occ": "occ_", "din": "din_", "coco": "coco_",
+           "senus": "senus_", "ramada": "ramada_", "cctv": "cctv_"}
+OTHER_PREFIXES = tuple(v for v in SUBSETS.values() if v)
 
 
 def subset_yaml(subset, data="data/dataset.yaml"):

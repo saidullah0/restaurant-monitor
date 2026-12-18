@@ -149,10 +149,13 @@ python train.py 50 --model yolo26m.pt --recipe v3 [--hyp runs/tune/best_hyperpar
 python evaluate.py compare weights/v1_yolo26s_640.pt weights/best.pt
 ```
 
-More Roboflow datasets worth adding with `merge_datasets.py` (download as YOLOv8):
+Roboflow datasets can be downloaded by code in the notebooks (`download_roboflow.py`, needs a
+Roboflow API key stored as the notebook secret `ROBOFLOW_API_KEY`). Default list
+(`ROBOFLOW` in Settings), or download them by hand as YOLOv8 and use `merge_datasets.py`:
 - [Ramada](https://universe.roboflow.com/akash-tt3fk/ramada-bytez): waiters and food in restaurant surveillance footage.
 - [Restaurant Objects](https://universe.roboflow.com/datalytica-tech/restaurant-objects): 1,838 images of bottles, cups and plates (CC BY 4.0).
 - [SENUS](https://universe.roboflow.com/b-harald/senus): customers, staff and dirty tables.
+- [CCTV](https://universe.roboflow.com/workshop-nffeh/cctv-r97z7): 2,144 CCTV images of customers.
 
 ## Adding more data
 ```bash
@@ -196,6 +199,7 @@ Tests: `python tests/test_states.py`
 | remap_classes.py | Merges the 29 Roboflow classes into 14 |
 | recipes.py | Training recipe v3: CCTV augmentation and rare-class oversampling |
 | add_coco_subset.py | Adds restaurant-like COCO 2017 photos (run in Colab/Kaggle) |
+| download_roboflow.py | Downloads Roboflow Universe datasets by code, merges them and fills missing labels |
 | merge_datasets.py | Adds another YOLO/Roboflow dataset, mapping its class names to ours |
 | fill_missing_labels.py | Pseudo-labels classes an added dataset did not annotate |
 | train.py | Fine-tuning (YOLO26s, falls back to YOLO11s/YOLOv8s) |
