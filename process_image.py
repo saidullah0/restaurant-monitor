@@ -12,21 +12,28 @@ import cv2
 from ultralytics import YOLO
 
 import config
-from core import classify, count_in_zones, draw_zones, load_zones, zones_from_tables
+from core import (classify, count_in_zones, draw_extra_people, draw_zones, extra_people, load_zones,
+                  zones_from_tables)
 
 
-def run_image(img, model, zones=None, conf=config.CONF):
+def run_image(img, model, zones=None, conf=config.CONF, helper=None):
     """img: BGR array. zones: dict or None (None = find tables automatically).
+    helper: optional general model whose extra "person" boxes are added (people the main model missed).
 
     Returns dict(annotated, states, counts, zones, objects).
     """
     res = model.predict(img, conf=conf, verbose=False)[0]
+    extra = extra_people(res, helper.predict(img, conf=conf, verbose=False)[0]) if helper else []
     if zones is None:
         zones = zones_from_tables(res)
-    counts = count_in_zones(res, zones)
+    counts = count_in_zones(res, zones, extra)
     states = {z: classify(c["people"], c["dishes"]) for z, c in counts.items()}
     objects = Counter(res.names[int(b.cls[0])] for b in res.boxes)
-    annotated = draw_zones(res.plot(line_width=2), zones, states) if zones else res.plot(line_width=2)
+    if extra:
+        objects["people (helper)"] = len(extra)
+    annotated = draw_extra_people(res.plot(line_width=2), extra)
+    if zones:
+        annotated = draw_zones(annotated, zones, states)
     return dict(annotated=annotated, states=states, counts=counts, zones=zones, objects=objects)
 
 

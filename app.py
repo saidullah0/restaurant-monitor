@@ -231,6 +231,10 @@ with st.sidebar:
                            help="The trained model knows CCTV views like the dataset. For other photos "
                                 f"(top-down, different tables) the general {config.FALLBACK_MODEL} often "
                                 "finds the tables instead.")
+    helper_on = st.toggle("Double-check people with the general model", value=False,
+                          help="Also counts people that the general YOLO26s model sees and the trained model "
+                               "missed (useful for unusual camera angles, e.g. straight from above). "
+                               "Videos take about twice as long.")
     stride = st.select_slider("Video speed", options=[1, 2, 3, 5], value=2,
                               format_func=lambda s: {1: "Every frame", 2: "Every 2nd frame",
                                                      3: "Every 3rd frame"}.get(s, f"Every {s}th frame"),
@@ -273,9 +277,10 @@ with tab_img:
         st.markdown('<div class="empty">Drop a photo above, or try one from the test set, to see each '
                     "table's state.</div>", unsafe_allow_html=True)
     else:
-        out = run_image(img, model, zones_for(zone_mode, img.shape), conf)
+        helper = get_model(config.FALLBACK_MODEL) if helper_on and model_path != config.FALLBACK_MODEL else None
+        out = run_image(img, model, zones_for(zone_mode, img.shape), conf, helper)
         if not out["zones"] and zone_mode == "auto" and use_backup and model_path != config.FALLBACK_MODEL:
-            backup = run_image(img, get_model(config.FALLBACK_MODEL), None, conf)
+            backup = run_image(img, get_model(config.FALLBACK_MODEL), None, conf, helper)
             if backup["zones"]:
                 out = backup
                 st.info(f"The trained model found no tables here, so the general model "
@@ -331,7 +336,8 @@ with tab_vid:
                 st.info(f"Using the table zones saved for this video ({saved.name}).")
             res = run_video(tmp, model_path, zones, conf, stride,
                             name=Path(vfile.name).stem, on_progress=progress,
-                            fallback=config.FALLBACK_MODEL if use_backup else None)
+                            fallback=config.FALLBACK_MODEL if use_backup else None,
+                            helper=config.FALLBACK_MODEL if helper_on else None)
             st.session_state.video_result = res
         except Exception as e:
             st.error(f"Could not process this clip: {e}")

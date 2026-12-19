@@ -95,42 +95,59 @@ Check everything with `python check_dataset.py`.
 
 ## Results
 
-### Model v1 (YOLO26s, 640 px, Restaurant Tables only) on its own test split
+### Model v3 (current, `weights/best.pt`)
+YOLO26m, 640 px, 50 epochs on Kaggle (2 × T4), training recipe v3 (CCTV augmentation + rare-class
+oversampling), 7,878 training images from 7 sources: Restaurant Tables, Table Occupancy, Dining Tables,
+SENUS, Ramada, CCTV (Roboflow) and a COCO restaurant subset. Validation mAP50 rose steadily from 0.47 to
+0.73 (best epoch 49), so the model kept learning rather than memorising.
+
+**v1 vs v3 on each test subset** (`results/v3_vs_v1_by_subset.csv`; core = people, waiter, table, plate, bowl)
+
+| Test subset | Images | People v1 → v3 | Table v1 → v3 | Core mAP50 v1 → v3 |
+|---|---:|---|---|---|
+| Original café | 152 | 0.967 → 0.977 | 0.981 → 0.983 | 0.915 → 0.923 |
+| New restaurant (Table Occupancy) | 108 | 0.248 → **0.946** | 0.007 → **0.979** | 0.418 → 0.642 |
+| Home dining tables | 26 | 0.653 → 0.976 | 0.042 → 0.592 | 0.337 → 0.868 |
+| COCO restaurant photos | 50 | 0.232 → 0.730 | 0.068 → 0.757 | 0.285 → 0.678 |
+| SENUS | 267 | 0.001 → 0.865 | 0.010 → 0.907 | 0.329 → 0.726 |
+| Ramada | 20 | 0.930 → 0.965 | 0.284 → 0.903 | 0.435 → 0.922 |
+| CCTV | 38 | 0.500 → 0.899 | see note | 0.833 → 0.378 |
+
+v3 keeps v1's accuracy on the original café and fixes the domain gap everywhere else.
+Note on CCTV: that dataset labels only customers; its few "table" labels were pseudo-labels made by
+v1 itself, so v1 scoring 1.0 and v3 0.0 on CCTV tables (and the CCTV mAP50) says nothing about real
+accuracy. Its people score (0.50 → 0.90) is the meaningful number.
+
+**v3 per class, whole test set (all 7 sources)** (`results/v3_test_map_per_class.csv`)
+
 | Class | Precision | Recall | mAP50 | mAP50-95 |
 |---|---:|---:|---:|---:|
-| waiter | 0.902 | 0.962 | 0.985 | 0.842 |
-| table | 0.969 | 0.976 | 0.981 | 0.889 |
-| people | 0.938 | 0.951 | 0.967 | 0.767 |
-| QR code | 0.949 | 0.880 | 0.916 | 0.618 |
-| bowl of food | 0.882 | 0.781 | 0.839 | 0.487 |
-| bag | 0.836 | 0.775 | 0.814 | 0.484 |
-| plate of food | 0.828 | 0.782 | 0.805 | 0.506 |
-| glass | 0.778 | 0.742 | 0.769 | 0.421 |
-| mobile | 0.675 | 0.622 | 0.667 | 0.311 |
-| bottle | 0.711 | 0.530 | 0.597 | 0.282 |
-| cup | 0.685 | 0.316 | 0.550 | 0.229 |
-| menu | 0.618 | 0.600 | 0.530 | 0.473 |
-| napkin | 1.000 | 0.000 | 0.119 | 0.060 |
-| cutlery | 0.221 | 0.068 | 0.042 | 0.011 |
+| table | 0.926 | 0.928 | 0.958 | 0.786 |
+| people | 0.870 | 0.921 | 0.920 | 0.590 |
+| QR code | 0.956 | 0.849 | 0.916 | 0.616 |
+| waiter | 0.840 | 0.861 | 0.872 | 0.596 |
+| plate of food | 0.910 | 0.770 | 0.827 | 0.600 |
+| bowl of food | 0.753 | 0.762 | 0.792 | 0.607 |
+| glass | 0.783 | 0.673 | 0.733 | 0.472 |
+| bag | 0.796 | 0.649 | 0.702 | 0.461 |
+| menu | 0.691 | 0.673 | 0.693 | 0.586 |
+| bottle | 0.822 | 0.556 | 0.639 | 0.420 |
+| cup | 0.646 | 0.567 | 0.596 | 0.394 |
+| mobile | 0.808 | 0.480 | 0.586 | 0.287 |
+| cutlery | 0.559 | 0.266 | 0.317 | 0.164 |
+| napkin | 0.000 | 0.000 | 0.176 | 0.068 |
 
-- All 14 classes: mean mAP50 0.684, mAP50-95 0.456.
-- Classes the table-state rules depend on (people, waiter, table, plate of food, bowl of food):
-  mean mAP50 0.915, above the 0.80 target.
-- Cutlery and napkin are small and rare (29 and 5 test boxes); more data and a larger input size would help.
+Mean over 14 classes: mAP50 0.695; core classes: 0.874. Compared with v1, the weak classes improved
+(cutlery 0.04 → 0.32, menu 0.53 → 0.69) on a much harder, more varied test set. Napkin stays weak
+(very few examples). Training curves and confusion matrix: `results/v3_training/`.
 
-Trained weights: `weights/v1_yolo26s_640.pt` (also the current `weights/best.pt`).
-Per-class table: `results/test_map_per_class.csv`.
+Known limit: people seen from straight above (no such views in training) can be missed. The app's
+"Double-check people with the general model" switch adds people that the general YOLO26s finds.
 
-### Domain gap: model v1 on the new test subsets
-| Test subset | Images | People mAP50 | Table mAP50 |
-|---|---:|---:|---:|
-| Original café | 152 | 0.967 | 0.981 |
-| New restaurant (Table Occupancy) | 108 | 0.248 | 0.007 |
-| Home dining tables | 26 | 0.653 | 0.042 |
-
-Model v1 is excellent on the camera it was trained on and nearly blind to tables elsewhere, which
-is why the two extra datasets were added. Compare a retrained model with
-`python evaluate.py compare weights/v1_yolo26s_640.pt weights/best.pt` (`results/baseline_v1_by_subset.csv`).
+### Model v1 (first model, `weights/v1_yolo26s_640.pt`)
+YOLO26s, 640 px, 100 epochs on Colab, Restaurant Tables only. Own test split: mAP50 0.684 (all 14
+classes), 0.915 on core classes (`results/test_map_per_class.csv`). On other restaurants it nearly fails
+(tables 0.007 on Table Occupancy), which motivated the extra data (`results/baseline_v1_by_subset.csv`).
 
 ## Training recipe v3 (augmentation, balancing, tuning, more data)
 Everything is switched on from the **Settings** cell of `notebooks/train_colab.ipynb` or `notebooks/train_kaggle.ipynb`.
@@ -205,7 +222,8 @@ Tests: `python tests/test_states.py`
 | train.py | Fine-tuning (YOLO26s, falls back to YOLO11s/YOLOv8s) |
 | notebooks/train_colab.ipynb | One-click training on Colab (saves to Google Drive, can resume) |
 | notebooks/train_kaggle.ipynb | Training on Kaggle (GPU T4 x2 or P100, runs in the background) |
-| weights/best.pt | Trained detector (YOLO26s, 14 classes) |
+| weights/best.pt | Current detector, model v3 (YOLO26m, 14 classes) |
+| weights/v1_yolo26s_640.pt | First model v1, kept for comparison |
 | weights/yolo26s.pt | General pretrained YOLO26s (COCO), backup for unfamiliar photos |
 | app.py | Web app (Table Watch): photo, video, saved results |
 | Start Table Watch.bat | Double-click to install (first time) and open the web app on Windows |

@@ -43,7 +43,40 @@ def _overlap(poly, box):
     return inter / area
 
 
-def count_in_zones(result, zones):
+def _iou(a, b):
+    ix = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter + 1e-9)
+
+
+def extra_people(result, helper_result, min_conf=0.35):
+    """Person boxes the helper (general COCO) model found that the main model missed.
+
+    Returns a list of (x1, y1, x2, y2). Boxes overlapping any person or waiter of
+    the main model (IoU > 0.4) are left out, so nobody is counted twice.
+    """
+    own = [b.xyxy[0].tolist() for b in result.boxes
+           if result.names[int(b.cls[0])] in config.PERSON_NAMES | {"waiter"}]
+    out = []
+    for b in helper_result.boxes:
+        if helper_result.names[int(b.cls[0])] != "person" or float(b.conf[0]) < min_conf:
+            continue
+        box = b.xyxy[0].tolist()
+        if all(_iou(box, o) <= 0.4 for o in own + out):
+            out.append(box)
+    return out
+
+
+def draw_extra_people(frame, boxes):
+    for x1, y1, x2, y2 in boxes:
+        cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), (255, 160, 0), 2)
+        cv2.putText(frame, "person (helper)", (int(x1), max(12, int(y1) - 4)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 160, 0), 1)
+    return frame
+
+
+def count_in_zones(result, zones, extra_people_boxes=()):
     """Count people and dishes per table zone for one YOLO result.
 
     People: a person belongs to the table zone that covers the biggest part of
@@ -68,6 +101,11 @@ def count_in_zones(result, zones):
             if hits:
                 z = min(hits, key=lambda z: np.hypot(*(centres[z] - pt)))
                 counts[z]["dishes"] += 1
+    for box in extra_people_boxes:
+        scores = {z: _overlap(poly, box) for z, poly in zones.items()}
+        best = max(scores, key=scores.get, default=None)
+        if best is not None and scores[best] >= config.PERSON_MIN_OVERLAP:
+            counts[best]["people"] += 1
     return counts
 
 

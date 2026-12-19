@@ -19,7 +19,8 @@ import pandas as pd
 from ultralytics import YOLO
 
 import config
-from core import TableState, count_in_zones, draw_zones, load_zones, zones_from_tables
+from core import (TableState, count_in_zones, draw_extra_people, draw_zones, extra_people, load_zones,
+                  zones_from_tables)
 
 
 def ffmpeg_exe():
@@ -61,11 +62,13 @@ def auto_zones(model, cap, fps, conf, seconds=3.0):
 
 
 def run_video(src, model_path=config.MODEL_PATH, zones=None, conf=config.CONF, stride=1,
-              out_dir="outputs", name=None, on_progress=None, fallback=config.FALLBACK_MODEL):
+              out_dir="outputs", name=None, on_progress=None, fallback=config.FALLBACK_MODEL,
+              helper=None):
     """Process a video. zones: dict, None (find tables automatically) or "frame" (one table).
 
     stride: process every Nth frame (2-3 makes it much faster on a CPU).
     fallback: general model to switch to if the main model finds no tables (zones=None only).
+    helper: path of a general model whose extra "person" boxes are counted too (slower: two models).
     on_progress(fraction, annotated_frame, states): optional callback for a UI.
     Returns dict(video, events_csv, events, zones, fps).
     """
@@ -91,6 +94,7 @@ def run_video(src, model_path=config.MODEL_PATH, zones=None, conf=config.CONF, s
     out_video = Path(out_dir) / f"{stem}_annotated.mp4"
     writer = cv2.VideoWriter(str(out_video), cv2.VideoWriter_fourcc(*"mp4v"), fps / stride, (w, h))
 
+    helper_model = YOLO(helper) if helper and helper != used else None
     tables = {z: TableState(fps / stride) for z in zones}
     current = {z: "Free" for z in zones}
     events = [dict(time_s=0.0, table=z, event="START", state="Free") for z in zones]
@@ -107,13 +111,15 @@ def run_video(src, model_path=config.MODEL_PATH, zones=None, conf=config.CONF, s
         res = model.track(frame, persist=True, tracker="bytetrack.yaml",
                           conf=conf, verbose=False)[0]
 
-        for z, c in count_in_zones(res, zones).items():
+        extra = extra_people(res, helper_model.predict(frame, conf=conf, verbose=False)[0]) \
+            if helper_model else []
+        for z, c in count_in_zones(res, zones, extra).items():
             new = tables[z].update(c["people"], c["dishes"])
             if new != current[z]:
                 events.append(dict(time_s=round(t, 2), table=z, event="STATE_CHANGE", state=new))
                 current[z] = new
 
-        annotated = draw_zones(res.plot(line_width=2), zones, current)
+        annotated = draw_zones(draw_extra_people(res.plot(line_width=2), extra), zones, current)
         cv2.putText(annotated, f"t={t:.1f}s", (10, h - 15),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
         writer.write(annotated)
