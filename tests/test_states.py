@@ -13,7 +13,7 @@ FPS = 10
 
 def run(segments):
     """segments: list of (seconds, people, dishes). Returns state after each segment."""
-    t = TableState(FPS, smooth_s=1.0, min_s=3.0)
+    t = TableState(FPS, smooth_s=1.0, min_s=3.0, occupied_s=6.0)
     out = []
     for secs, people, dishes in segments:
         for _ in range(int(secs * FPS)):
@@ -63,8 +63,37 @@ class _Result:
 def test_seated_person_counts_even_if_feet_are_outside():
     zones = {"T1": np.array([[100, 100], [200, 100], [200, 200], [100, 200]], dtype=np.int32)}
     # person box mostly over the table, feet (bottom) below the zone
-    res = _Result([(0, (120, 120, 170, 300)), (1, (140, 140, 160, 160))])
+    res = _Result([(0, (120, 120, 170, 240)), (1, (140, 140, 160, 160))])   # 67% inside the zone
     assert count_in_zones(res, zones)["T1"] == {"people": 1, "dishes": 1}
+
+
+def test_person_standing_beside_table_is_not_counted():
+    zones = {"T1": np.array([[100, 100], [200, 100], [200, 200], [100, 200]], dtype=np.int32)}
+    res = _Result([(0, (180, 60, 230, 260))])    # only about 20% of the box is inside the zone
+    assert count_in_zones(res, zones)["T1"]["people"] == 0
+
+
+def test_standing_briefly_is_not_occupied():
+    # someone stops at a free table for 4 s (less than OCCUPIED_MIN_SECONDS)
+    assert run([(5, 0, 0), (4, 1, 0), (5, 0, 0)]) == ["Free", "Free", "Free"]
+
+
+def test_moving_person_is_ignored():
+    from core import MotionFilter
+
+    class _Boxes(list):
+        def __init__(self, items, ids):
+            super().__init__(items)
+            self.id = type("I", (), {"int": lambda s: type("L", (), {"tolist": lambda s2: ids})()})()
+
+    mf = MotionFilter(FPS, window_s=2.0, ratio=0.5)
+    sitting = walking = None
+    for k in range(20):
+        r = _Result([(0, (100, 100, 140, 200)), (0, (10 + 15 * k, 100, 50 + 15 * k, 200))])
+        r.boxes = _Boxes(r.boxes, [1, 2])
+        moving = mf.moving_ids(r)
+        sitting, walking = 1 in moving, 2 in moving
+    assert not sitting and walking
 
 
 def test_person_goes_to_one_table_only_and_waiter_ignored():

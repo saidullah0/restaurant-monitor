@@ -221,12 +221,19 @@ with st.sidebar:
     trained = Path(model_path).name == "best.pt"
     st.caption("Trained on restaurant images" if trained else
                "General pretrained model. Train on Colab for better results.")
-    conf = st.slider("Detection confidence", 0.10, 0.90, float(config.CONF), 0.05,
-                     help="Lower finds more objects but makes more mistakes.")
+    conf = st.slider("Detection confidence", 0.10, 0.70, float(config.CONF), 0.05,
+                     help="How sure the model must be before it shows an object. 0.35 is best for most "
+                          "photos. Lower finds more objects but makes more mistakes.")
+    if conf > 0.6:
+        st.warning("High confidence hides most people and dishes, so tables look Free or Occupied "
+                   "instead of Eating. Use about 0.35.")
     zone_opts = {"Find tables automatically": "auto", "Whole picture is one table": "frame"}
     if Path(config.ZONES_FILE).exists():
         zone_opts["My saved zones (zones.json)"] = "zones.json"
     zone_mode = zone_opts[st.radio("Table zones", list(zone_opts))]
+    if zone_mode == "frame":
+        st.caption("Everyone in the picture counts for one table T1, even people standing or "
+                   "passing by. Use only for a close-up of a single table.")
     use_backup = st.toggle("Use the general model when no tables are found", value=True,
                            help="The trained model knows CCTV views like the dataset. For other photos "
                                 f"(top-down, different tables) the general {config.FALLBACK_MODEL} often "
@@ -375,10 +382,12 @@ with tab_how:
 #### What happens to each frame
 1. **Detect.** YOLO finds people, waiters, tables and tableware.
 2. **Track.** ByteTrack keeps the same ID on each person between frames.
-3. **Place.** Each table gets a zone. A person counts for the table whose zone covers most of their
-   body (at least a quarter); a dish counts when its centre is inside.
+3. **Place.** Each table gets a zone. A person counts for the table whose zone covers at least half of
+   their body (seated people are 70 to 100% inside, someone standing beside a table only 20 to 30%);
+   a dish counts when its centre is inside. In videos, people who are walking are not counted.
 4. **Decide.** The rules below turn people and dishes into a state.
-5. **Steady.** A state must hold for 3 seconds before the ticket changes, so someone walking past is ignored.
+5. **Steady.** A Free table becomes Occupied only after people stay 6 seconds; other changes need
+   3 seconds. Someone walking past or stopping briefly is ignored.
 """)
     with b:
         st.markdown("#### The rules")

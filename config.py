@@ -9,6 +9,9 @@ ZONES_FILE = "zones.json"
 CONF = 0.35                    # detection confidence threshold
 SMOOTH_SECONDS = 1.0           # majority vote over this many seconds of frames
 MIN_STATE_SECONDS = 3.0        # a new state must last this long before it is accepted
+OCCUPIED_MIN_SECONDS = 6.0     # a Free table becomes Occupied/Eating only after people stay this long
+MOVING_WINDOW_SECONDS = 2.0    # a tracked person who moved more than MOVING_RATIO x their box height
+MOVING_RATIO = 0.5             # within this window is walking, not sitting, and is not counted
                                # (stops people walking past from marking a table Occupied)
 
 # Class names (matched by NAME, so it works with the pretrained COCO model
@@ -25,7 +28,8 @@ DISH_NAMES = {
 # Table zones can be found automatically from detected tables (web app / --auto).
 TABLE_NAMES = {"table", "dining table"}          # ours + COCO
 TABLE_ZONE_EXPAND = 0.35       # grow each table box by this fraction so the seats are inside
-PERSON_MIN_OVERLAP = 0.25      # a person counts for a table if >= 25% of their box is in its zone
+PERSON_MIN_OVERLAP = 0.5       # a person counts for a table if >= 50% of their box is in its zone
+                               # (seated people: 0.7 to 1.0; someone standing beside a table: about 0.2 to 0.3)
 
 # Colours for each table state: hex for the web app, BGR for OpenCV drawings
 STATE_HEX = {

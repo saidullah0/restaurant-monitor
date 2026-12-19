@@ -76,7 +76,38 @@ def draw_extra_people(frame, boxes):
     return frame
 
 
-def count_in_zones(result, zones, extra_people_boxes=()):
+class MotionFilter:
+    """Finds tracked people who are walking (moving), so they are not counted at a table.
+
+    A track is moving if its centre moved more than MOVING_RATIO x its box height
+    within the last MOVING_WINDOW_SECONDS.
+    """
+
+    def __init__(self, fps, window_s=config.MOVING_WINDOW_SECONDS, ratio=config.MOVING_RATIO):
+        self.n = max(2, round(window_s * fps))
+        self.ratio = ratio
+        self.hist = {}
+
+    def moving_ids(self, result):
+        moving, seen = set(), set()
+        if result.boxes.id is None:
+            return moving
+        for b, tid in zip(result.boxes, result.boxes.id.int().tolist()):
+            x1, y1, x2, y2 = b.xyxy[0].tolist()
+            h = deque(self.hist.get(tid, []), maxlen=self.n)
+            h.append(((x1 + x2) / 2, (y1 + y2) / 2, y2 - y1))
+            self.hist[tid] = h
+            seen.add(tid)
+            (cx0, cy0, _), (cx1, cy1, hgt) = h[0], h[-1]
+            if len(h) >= 2 and np.hypot(cx1 - cx0, cy1 - cy0) > self.ratio * max(hgt, 1):
+                moving.add(tid)
+        for tid in list(self.hist):
+            if tid not in seen:
+                del self.hist[tid]
+        return moving
+
+
+def count_in_zones(result, zones, extra_people_boxes=(), ignore_ids=()):
     """Count people and dishes per table zone for one YOLO result.
 
     People: a person belongs to the table zone that covers the biggest part of
@@ -87,10 +118,14 @@ def count_in_zones(result, zones, extra_people_boxes=()):
     """
     counts = {z: {"people": 0, "dishes": 0} for z in zones}
     centres = {z: poly.mean(axis=0) for z, poly in zones.items()}
-    for box in result.boxes:
+    ids = result.boxes.id.int().tolist() if getattr(result.boxes, "id", None) is not None \
+        else [None] * len(result.boxes)
+    for box, tid in zip(result.boxes, ids):
         name = result.names[int(box.cls[0])]
         x1, y1, x2, y2 = box.xyxy[0].tolist()
         if name in config.PERSON_NAMES:
+            if tid is not None and tid in ignore_ids:
+                continue                      # walking past, not sitting
             scores = {z: _overlap(poly, (x1, y1, x2, y2)) for z, poly in zones.items()}
             best = max(scores, key=scores.get, default=None)
             if best is not None and scores[best] >= config.PERSON_MIN_OVERLAP:
@@ -133,12 +168,16 @@ class TableState:
        if people were Eating at this table since it was last Free. A table that
        is already set with plates/cups before guests arrive stays Free.
     3. Dwell time: a new state must last MIN_STATE_SECONDS before it is
-       accepted, so someone walking past does not mark the table Occupied.
+       accepted; a Free table needs OCCUPIED_MIN_SECONDS of people before it
+       becomes Occupied/Eating, so someone walking or stopping briefly by a
+       table does not mark it Occupied.
     """
 
-    def __init__(self, fps, smooth_s=config.SMOOTH_SECONDS, min_s=config.MIN_STATE_SECONDS):
+    def __init__(self, fps, smooth_s=config.SMOOTH_SECONDS, min_s=config.MIN_STATE_SECONDS,
+                 occupied_s=config.OCCUPIED_MIN_SECONDS):
         self.buf = deque(maxlen=max(1, round(smooth_s * fps)))
         self.min_frames = max(1, round(min_s * fps))
+        self.occ_frames = max(self.min_frames, round(occupied_s * fps))
         self.state = "Free"
         self.has_eaten = False
         self.candidate, self.cand_frames = None, 0
@@ -158,7 +197,9 @@ class TableState:
         if target != self.candidate:
             self.candidate, self.cand_frames = target, 0
         self.cand_frames += 1
-        if self.cand_frames >= self.min_frames:
+        needed = self.occ_frames if self.state == "Free" and target in ("Occupied", "Eating") \
+            else self.min_frames
+        if self.cand_frames >= needed:
             self.state = target
             self.candidate, self.cand_frames = None, 0
             if target == "Eating":

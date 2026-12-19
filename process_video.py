@@ -19,7 +19,7 @@ import pandas as pd
 from ultralytics import YOLO
 
 import config
-from core import (TableState, count_in_zones, draw_extra_people, draw_zones, extra_people, load_zones,
+from core import (MotionFilter, TableState, count_in_zones, draw_extra_people, draw_zones, extra_people, load_zones,
                   zones_from_tables)
 
 
@@ -96,6 +96,7 @@ def run_video(src, model_path=config.MODEL_PATH, zones=None, conf=config.CONF, s
 
     helper_model = YOLO(helper) if helper and helper != used else None
     tables = {z: TableState(fps / stride) for z in zones}
+    motion = MotionFilter(fps / stride)
     current = {z: "Free" for z in zones}
     events = [dict(time_s=0.0, table=z, event="START", state="Free") for z in zones]
 
@@ -113,7 +114,7 @@ def run_video(src, model_path=config.MODEL_PATH, zones=None, conf=config.CONF, s
 
         extra = extra_people(res, helper_model.predict(frame, conf=conf, verbose=False)[0]) \
             if helper_model else []
-        for z, c in count_in_zones(res, zones, extra).items():
+        for z, c in count_in_zones(res, zones, extra, motion.moving_ids(res)).items():
             new = tables[z].update(c["people"], c["dishes"])
             if new != current[z]:
                 events.append(dict(time_s=round(t, 2), table=z, event="STATE_CHANGE", state=new))

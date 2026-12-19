@@ -185,7 +185,8 @@ Then retrain in Colab (choose `MODEL` and `IMGSZ` in the Settings cell).
 
 ## Table-state rules (`core.TableState`)
 Per frame, each table zone counts **people** (the zone that covers the biggest part of the
-person's box, at least 25%, so seated people whose feet are hidden still count) and
+person's box, at least 50%: seated people are 70 to 100% inside, someone standing beside a table
+about 20 to 30%; in videos, tracked people who are walking are ignored) and
 **dishes** (plate/bowl of food, cup, glass, bottle, cutlery). Waiters are not
 counted, so a waiter serving an empty table does not make it Occupied.
 
@@ -198,7 +199,10 @@ counted, so a waiter serving an empty table does not make it Occupied.
 
 On top of that:
 - **Smoothing:** majority vote over `SMOOTH_SECONDS` (1 s) so a missed detection does not flip the state.
-- **Dwell time:** a new state must last `MIN_STATE_SECONDS` (3 s), so someone walking past is ignored.
+- **Dwell time:** a new state must last `MIN_STATE_SECONDS` (3 s); a Free table needs people for
+  `OCCUPIED_MIN_SECONDS` (6 s) before it becomes Occupied, so stopping briefly by a table is ignored.
+- **Walking filter:** a tracked person whose centre moves more than half their height within 2 s is
+  walking, not sitting, and is not counted (`MotionFilter`).
 
 Tests: `python tests/test_states.py`
 
