@@ -52,6 +52,9 @@ def predict(model, img, conf, mapping):
     return out
 
 
+DISHES = {"plate of food", "bowl of food", "cup", "glass", "bottle"}
+
+
 def main(short, classes, conf=0.5, relabel_waiters=False):
     want = {OURS.index(c.strip()) for c in classes.split(",") if c.strip()}
     if not want and not relabel_waiters:
@@ -76,9 +79,13 @@ def main(short, classes, conf=0.5, relabel_waiters=False):
         preds = [p for p in own if p[0] in want and p[2] >= conf]
         preds += [p for p in predict(models[1][0], img, conf, models[1][1]) if p[0] in want]
         preds.sort(key=lambda p: -p[2])
+        dish_ids = {OURS.index(d) for d in DISHES}
         new = []
         for c, box, _ in preds:
-            if all(not (c == c2 and iou(box, b2) > 0.5) for c2, b2 in boxes + new):
+            dup_same = any(c == c2 and iou(box, b2) > 0.5 for c2, b2 in boxes + new)
+            # a dish already labelled as another dish class (e.g. "Food" -> plate vs bowl): skip
+            dup_dish = c in dish_ids and any(c2 in dish_ids and iou(box, b2) > 0.6 for c2, b2 in boxes + new)
+            if not (dup_same or dup_dish):
                 new.append((c, box))
         if new or changed:
             lines = [f"{c} " + " ".join(f"{v:.6f}" for v in box) for c, box in boxes + new]
