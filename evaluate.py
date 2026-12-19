@@ -6,6 +6,7 @@
 
 2) Detection mAP on your test split (needs data/dataset.yaml):
     python evaluate.py map weights/best.pt
+    python evaluate.py map weights/occupancy.pt data_occupancy/dataset.yaml
     python evaluate.py compare weights/old.pt weights/best.pt   (per test subset, old vs new)
 
    Test subsets (by file-name prefix): original = Restaurant Tables v4,
@@ -82,7 +83,9 @@ def compare(old, new):
 
 def eval_map(weights, data="data/dataset.yaml"):
     from ultralytics import YOLO
-    m = YOLO(weights).val(data=data, split="test", plots=True, project=str(Path("runs").resolve()), name="test_eval",
+    tag = "" if data == "data/dataset.yaml" else "_" + Path(data).parent.name.replace("data_", "")
+    m = YOLO(weights).val(data=data, split="test", plots=True, project=str(Path("runs").resolve()),
+                          name=f"test_eval{tag}",
                           exist_ok=True)
     print("\nmAP50:", round(m.box.map50, 3), "(target >= 0.80)")
     print("mAP50-95:", round(m.box.map, 3))
@@ -96,8 +99,8 @@ def eval_map(weights, data="data/dataset.yaml"):
     print("\nPer-class results (test split):")
     print(table.to_string(index=False))
     Path("outputs").mkdir(exist_ok=True)
-    table.to_csv("outputs/test_map_per_class.csv", index=False)
-    print("\nSaved outputs/test_map_per_class.csv and plots in runs/test_eval/")
+    table.to_csv(f"outputs/test_map_per_class{tag}.csv", index=False)
+    print(f"\nSaved outputs/test_map_per_class{tag}.csv and plots in runs/test_eval{tag}/")
 
 
 if __name__ == "__main__":
@@ -106,6 +109,6 @@ if __name__ == "__main__":
     if sys.argv[1] == "states":
         eval_states(sys.argv[2], sys.argv[3])
     elif sys.argv[1] == "map":
-        eval_map(sys.argv[2])
+        eval_map(sys.argv[2], *(sys.argv[3:4]))
     elif sys.argv[1] == "compare":
         compare(sys.argv[2], sys.argv[3])

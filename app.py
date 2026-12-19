@@ -17,7 +17,7 @@ from ultralytics import YOLO
 
 import config
 import kpis
-from core import load_zones
+from core import is_occupancy_model, load_zones
 from process_image import run_image
 from process_video import run_video
 
@@ -113,7 +113,9 @@ def rail(states, counts=None, fresh=False, ghost=False):
     tickets = []
     for t, s in states.items():
         meta = ""
-        if counts and t in counts:
+        if isinstance(counts, dict) and isinstance(counts.get(t), str):
+            meta = counts[t]
+        elif counts and t in counts:
             p, d = counts[t]["people"], counts[t]["dishes"]
             meta = (f"{p} {'person' if p == 1 else 'people'}<br>"
                     f"{d} {'dish' if d == 1 else 'dishes'}")
@@ -219,8 +221,11 @@ with st.sidebar:
                               help="weights/best.pt is your trained model. yolo26n.pt is the general "
                                    "pretrained model, good for a quick demo before training.")
     trained = Path(model_path).name == "best.pt"
-    st.caption("Trained on restaurant images" if trained else
-               "General pretrained model. Train on Colab for better results.")
+    occupancy_model = Path(model_path).name.startswith("occupancy")
+    st.caption("Free / occupied table model: it judges each table directly" if occupancy_model else
+               "Trained on restaurant images" if trained else
+               "General model (not trained on restaurants)" if "yolo26" in Path(model_path).name else
+               "Earlier model, kept for comparison")
     conf = st.slider("Detection confidence", 0.10, 0.70, float(config.CONF), 0.05,
                      help="How sure the model must be before it shows an object. 0.35 is best for most "
                           "photos. Lower finds more objects but makes more mistakes.")
@@ -238,7 +243,7 @@ with st.sidebar:
                            help="The trained model knows CCTV views like the dataset. For other photos "
                                 f"(top-down, different tables) the general {config.FALLBACK_MODEL} often "
                                 "finds the tables instead.")
-    helper_on = st.toggle("Double-check people with the general model", value=False,
+    helper_on = (not occupancy_model) and st.toggle("Double-check people with the general model", value=False,
                           help="Also counts people that the general YOLO26s model sees and the trained model "
                                "missed (useful for unusual camera angles, e.g. straight from above). "
                                "Videos take about twice as long.")
@@ -293,7 +298,10 @@ with tab_img:
                 st.info(f"The trained model found no tables here, so the general model "
                         f"({config.FALLBACK_MODEL}) was used for this photo.")
         if out["states"]:
-            st.markdown(rail(out["states"], out["counts"], fresh=True), unsafe_allow_html=True)
+            occ = is_occupancy_model(model.names)
+            meta = ({t: ("model sees it as occupied" if c["people"] else "model sees it as free")
+                     for t, c in out["counts"].items()} if occ else out["counts"])
+            st.markdown(rail(out["states"], meta, fresh=True), unsafe_allow_html=True)
         else:
             st.warning("No tables found in this photo. Choose 'Whole picture is one table' in the "
                        "sidebar, or lower the detection confidence.")

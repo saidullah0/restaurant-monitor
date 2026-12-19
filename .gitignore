@@ -13,3 +13,4 @@ runs/
 !weights/best.pt
 !weights/yolo26s.pt
 !weights/v1_yolo26s_640.pt
+data_occupancy/

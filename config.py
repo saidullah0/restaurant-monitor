@@ -26,7 +26,8 @@ DISH_NAMES = {
 }
 
 # Table zones can be found automatically from detected tables (web app / --auto).
-TABLE_NAMES = {"table", "dining table"}          # ours + COCO
+TABLE_NAMES = {"table", "dining table", "free table", "occupied table"}   # ours, COCO, occupancy model
+OCCUPIED_TABLE_NAMES = {"occupied table"}        # occupancy model: the table itself says it is occupied
 TABLE_ZONE_EXPAND = 0.35       # grow each table box by this fraction so the seats are inside
 PERSON_MIN_OVERLAP = 0.5       # a person counts for a table if >= 50% of their box is in its zone
                                # (seated people: 0.7 to 1.0; someone standing beside a table: about 0.2 to 0.3)

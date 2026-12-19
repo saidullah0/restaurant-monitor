@@ -104,6 +104,19 @@ def test_person_goes_to_one_table_only_and_waiter_ignored():
     assert c["T1"]["people"] == 0 and c["T2"]["people"] == 1
 
 
+def test_occupancy_model_tables():
+    from core import is_occupancy_model
+
+    class _R(_Result):
+        names = {0: "free table", 1: "occupied table"}
+
+    zones = {"T1": np.array([[0, 0], [100, 0], [100, 100], [0, 100]], dtype=np.int32),
+             "T2": np.array([[200, 0], [300, 0], [300, 100], [200, 100]], dtype=np.int32)}
+    r = _R([(0, (10, 10, 90, 90)), (1, (210, 10, 290, 90))])
+    c = count_in_zones(r, zones)
+    assert is_occupancy_model(_R.names) and c["T1"]["people"] == 0 and c["T2"]["people"] == 1
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

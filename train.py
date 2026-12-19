@@ -10,6 +10,8 @@ Usage:
     python train.py 60 --model yolo26m.pt --recipe v3                  (v3: augmentation + oversampling)
     python train.py 15 --tune --iterations 20                          (search hyperparameters)
     python train.py 60 --model yolo26m.pt --recipe v3 --hyp runs/tune/best_hyperparameters.yaml
+    python train.py 50 --model yolo26m.pt --recipe v3 --data data_occupancy/dataset.yaml \
+        --name occupancy --out weights/occupancy.pt                  (free/occupied table model)
 
 When it finishes, the best weights are copied to weights/best.pt.
 Then set MODEL_PATH = "weights/best.pt" in config.py.
@@ -33,12 +35,11 @@ def load_model(names=None):
     sys.exit("No model could be loaded. Update ultralytics: pip install -U ultralytics")
 
 
-def finish(model):
+def finish(model, out="weights/best.pt"):
     best = Path(model.trainer.best)
-    Path("weights").mkdir(exist_ok=True)
-    shutil.copy(best, "weights/best.pt")
-    print(f"\nCopied {best} -> weights/best.pt")
-    print('Now set MODEL_PATH = "weights/best.pt" in config.py')
+    Path(out).parent.mkdir(exist_ok=True)
+    shutil.copy(best, out)
+    print(f"\nCopied {best} -> {out}")
 
 
 def resume(last):
@@ -49,13 +50,14 @@ def resume(last):
 
 
 def main(epochs=100, model_name=None, imgsz=640, batch=-1, project="runs", device=None,
-         recipe=None, hyp=None, name="restaurant", fraction=1.0):
+         recipe=None, hyp=None, name="restaurant", fraction=1.0, data="data/dataset.yaml",
+         out="weights/best.pt"):
     """Train. recipe="v3" adds CCTV augmentation + rare-class oversampling (see recipes.py).
     hyp: a best_hyperparameters.yaml from tune(), used instead of the recipe's settings."""
-    data, extra = "data/dataset.yaml", dict(cos_lr=True, close_mosaic=10)
+    extra = dict(cos_lr=True, close_mosaic=10)
     if recipe == "v3":
         import recipes
-        data, _ = recipes.balanced_dataset()
+        data, _ = recipes.balanced_dataset(data, out_dir=str(Path(data).parent / "_balanced"))
         extra = dict(cos_lr=True, **recipes.CCTV_HYP)
         aug = recipes.cctv_augmentations()
         if aug:
@@ -79,7 +81,7 @@ def main(epochs=100, model_name=None, imgsz=640, batch=-1, project="runs", devic
         plots=True,           # training curves, confusion matrix, PR curves for the report
         **extra,
     )
-    finish(model)
+    finish(model, out)
 
 
 def tune(model_name="yolo26n.pt", iterations=20, epochs=15, fraction=0.3, project="runs"):
@@ -116,10 +118,14 @@ if __name__ == "__main__":
     ap.add_argument("--fraction", type=float, default=1.0, help="use part of the training data (tests)")
     ap.add_argument("--tune", action="store_true", help="search hyperparameters instead of training")
     ap.add_argument("--iterations", type=int, default=20, help="--tune: number of trials")
+    ap.add_argument("--data", default="data/dataset.yaml",
+                    help="dataset yaml, e.g. data_occupancy/dataset.yaml (free/occupied tables)")
+    ap.add_argument("--out", default="weights/best.pt", help="where to copy the best weights")
     a = ap.parse_args()
     if a.resume:
         resume(a.resume)
     elif a.tune:
         tune(a.model or "yolo26n.pt", a.iterations, a.epochs, project=a.project)
     else:
-        main(a.epochs, a.model, a.imgsz, a.batch, a.project, a.device, a.recipe, a.hyp, a.name, a.fraction)
+        main(a.epochs, a.model, a.imgsz, a.batch, a.project, a.device, a.recipe, a.hyp, a.name, a.fraction,
+             a.data, a.out)

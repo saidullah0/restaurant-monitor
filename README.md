@@ -174,6 +174,34 @@ Roboflow API key stored as the notebook secret `ROBOFLOW_API_KEY`). Default list
 - [SENUS](https://universe.roboflow.com/b-harald/senus): customers, staff and dirty tables.
 - [CCTV](https://universe.roboflow.com/workshop-nffeh/cctv-r97z7): 2,144 CCTV images of customers.
 
+## Free / occupied table model (optional, 2 classes)
+A simpler model that only detects **free table** and **occupied table**, trained on a clean dataset
+built automatically from the human labels:
+
+```bash
+python make_occupancy_dataset.py            # writes data_occupancy/ (free / occupied tables)
+python train.py 50 --model yolo26m.pt --recipe v3 --data data_occupancy/dataset.yaml \
+    --name occupancy --out weights/occupancy.pt
+python evaluate.py map weights/occupancy.pt data_occupancy/dataset.yaml
+```
+Or in the notebooks: `TASK = 'occupancy'` in Settings.
+
+How the dataset is made (`make_occupancy_dataset.py`):
+- every labelled table becomes "occupied table" if a customer ("people", not "waiter") has at least
+  50% of their box inside the table's zone, otherwise "free table" (same rule as the app);
+- only sources where people and tables were both labelled by humans: Restaurant Tables, Table
+  Occupancy, SENUS and COCO (Dining Tables, Ramada and CCTV are left out: parts of their labels were
+  made by a model);
+- Roboflow's augmented copies of the same frame (blurred versions) are reduced to the sharpest one;
+  images with no table are skipped.
+
+Limits of automatic labels: a customer standing beside a table, or staff labelled as plain "people"
+(Table Occupancy has no waiter class), can make a table "occupied". Check the test split by eye
+(for example in Roboflow) before trusting its accuracy.
+
+In the app, pick `weights/occupancy.pt` in the sidebar: each table's ticket then comes straight from
+the model, and in videos the same 6-second rule keeps it steady.
+
 ## Adding more data
 ```bash
 python merge_datasets.py path/to/roboflow_export cafe2            # dry run: shows class mapping
@@ -221,6 +249,7 @@ Tests: `python tests/test_states.py`
 | recipes.py | Training recipe v3: CCTV augmentation and rare-class oversampling |
 | add_coco_subset.py | Adds restaurant-like COCO 2017 photos (run in Colab/Kaggle) |
 | download_roboflow.py | Downloads Roboflow Universe datasets by code, merges them and fills missing labels |
+| make_occupancy_dataset.py | Builds the clean free/occupied table dataset (data_occupancy/) |
 | merge_datasets.py | Adds another YOLO/Roboflow dataset, mapping its class names to ours |
 | fill_missing_labels.py | Pseudo-labels classes an added dataset did not annotate |
 | train.py | Fine-tuning (YOLO26s, falls back to YOLO11s/YOLOv8s) |

@@ -107,6 +107,12 @@ class MotionFilter:
         return moving
 
 
+def is_occupancy_model(names):
+    """True for the 2-class free/occupied table model."""
+    values = set(names.values() if isinstance(names, dict) else names)
+    return bool(values & config.OCCUPIED_TABLE_NAMES)
+
+
 def count_in_zones(result, zones, extra_people_boxes=(), ignore_ids=()):
     """Count people and dishes per table zone for one YOLO result.
 
@@ -130,6 +136,13 @@ def count_in_zones(result, zones, extra_people_boxes=(), ignore_ids=()):
             best = max(scores, key=scores.get, default=None)
             if best is not None and scores[best] >= config.PERSON_MIN_OVERLAP:
                 counts[best]["people"] += 1
+        elif name in config.OCCUPIED_TABLE_NAMES:
+            # free/occupied table model: an "occupied table" box marks its zone as having people
+            pt = ((x1 + x2) / 2, (y1 + y2) / 2)
+            hits = [z for z, poly in zones.items() if inside(poly, pt)]
+            if hits:
+                z = min(hits, key=lambda z: np.hypot(*(centres[z] - pt)))
+                counts[z]["people"] = max(counts[z]["people"], 1)
         elif name in config.DISH_NAMES:
             pt = ((x1 + x2) / 2, (y1 + y2) / 2)
             hits = [z for z, poly in zones.items() if inside(poly, pt)]
