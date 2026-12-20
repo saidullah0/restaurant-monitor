@@ -207,20 +207,26 @@ Limits of automatic labels: a customer standing beside a table, or staff labelle
 (Table Occupancy has no waiter class), can make a table "occupied". Check the test split by eye
 (for example in Roboflow) before trusting its accuracy.
 
-### Results (trained 20 Dec 2026, YOLO26m, 640 px, 50 epochs on Kaggle)
-| | precision | recall | mAP50 | mAP50-95 |
-|---|---|---|---|---|
-| validation (best epoch 47) | 0.906 | 0.885 | 0.937 | 0.809 |
-| test: free table | 0.963 | 0.916 | 0.964 | 0.860 |
-| test: occupied table | 0.856 | 0.817 | 0.897 | 0.743 |
+### Results (YOLO26m, 640 px, 50 epochs on Kaggle)
+| | first training (raw labels) | after label clean-up |
+|---|---|---|
+| validation mAP50 | 0.937 | **0.957** (best epoch 41) |
+| test: free table mAP50 | 0.964 | **0.967** |
+| test: occupied table mAP50 | 0.897 | **0.941** |
+| test: occupied precision / recall | 0.856 / 0.817 | **0.909 / 0.873** |
 
-Files: `results/occupancy_training/`, `results/occupancy_test_map_per_class.csv`.
+On the demo CCTV video (stride 3) the cleaned model now gives the same table states as v3 + rules:
+T4, T6 and T9 become Occupied when customers sit down, and the standing man's table T7 stays Free
+(the first model had called T6/T9 free). The demo zones had two overlapping zones for one table
+(T4 and T5); T5 was removed.
 
-On the demo CCTV video (`results/occupancy_vs_v3_demo_150s.jpg`, top: occupancy model, bottom: v3)
-the occupancy model kept the standing man's table Free, but it also called a table with three seated
-customers "free", while v3 + rules found them. Its test score is measured on labels made by the
-same automatic rule, so it is optimistic. **v3 + rules stays the default**; the occupancy model is
-a second opinion.
+Test labels come from the same automatic rule (plus the hand corrections), so the test score is
+still a little optimistic. v3 + rules stays the default because it also shows dishes and the
+Eating / Needs cleaning states; the occupancy model is a simpler, equally good choice for
+free / occupied only.
+
+Files: `results/occupancy_training/`, `results/occupancy_test_map_per_class.csv`
+(first training: `results/occupancy_v1_test_map_per_class.csv`).
 
 In the app, pick `weights/occupancy.pt` in the sidebar: each table's ticket then comes straight from
 the model, and in videos the same 6-second rule keeps it steady.
