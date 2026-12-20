@@ -1,0 +1,3 @@
+cls,precision,recall,mAP50,mAP50_95
+free table,0.963,0.916,0.964,0.86
+occupied table,0.856,0.817,0.897,0.743

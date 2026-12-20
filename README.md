@@ -199,6 +199,21 @@ Limits of automatic labels: a customer standing beside a table, or staff labelle
 (Table Occupancy has no waiter class), can make a table "occupied". Check the test split by eye
 (for example in Roboflow) before trusting its accuracy.
 
+### Results (trained 20 Dec 2026, YOLO26m, 640 px, 50 epochs on Kaggle)
+| | precision | recall | mAP50 | mAP50-95 |
+|---|---|---|---|---|
+| validation (best epoch 47) | 0.906 | 0.885 | 0.937 | 0.809 |
+| test: free table | 0.963 | 0.916 | 0.964 | 0.860 |
+| test: occupied table | 0.856 | 0.817 | 0.897 | 0.743 |
+
+Files: `results/occupancy_training/`, `results/occupancy_test_map_per_class.csv`.
+
+On the demo CCTV video (`results/occupancy_vs_v3_demo_150s.jpg`, top: occupancy model, bottom: v3)
+the occupancy model kept the standing man's table Free, but it also called a table with three seated
+customers "free", while v3 + rules found them. Its test score is measured on labels made by the
+same automatic rule, so it is optimistic. **v3 + rules stays the default**; the occupancy model is
+a second opinion.
+
 In the app, pick `weights/occupancy.pt` in the sidebar: each table's ticket then comes straight from
 the model, and in videos the same 6-second rule keeps it steady.
 
