@@ -195,6 +195,14 @@ How the dataset is made (`make_occupancy_dataset.py`):
 - Roboflow's augmented copies of the same frame (blurred versions) are reduced to the sharpest one;
   images with no table are skipped.
 
+Label clean-up (20 Dec 2026, after the first training):
+- the two tables against the right wall in the Table Occupancy camera were labelled very small,
+  so customers sitting there did not count and the table became "free" (about 400 tables). They
+  now get a minimum size before the people check;
+- 458 tables where the label, the first model and a people detector disagreed were checked by
+  eye; 188 corrections are in `data/occupancy_corrections.csv` and are applied automatically.
+Result: 2,155 occupied tables in train (was 1,759). Retrain with `TASK = 'occupancy'`.
+
 Limits of automatic labels: a customer standing beside a table, or staff labelled as plain "people"
 (Table Occupancy has no waiter class), can make a table "occupied". Check the test split by eye
 (for example in Roboflow) before trusting its accuracy.
