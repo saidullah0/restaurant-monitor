@@ -21,11 +21,20 @@ frame (same name before ".rf.", e.g. blurred versions) are reduced to the
 sharpest one. Images are hard-linked (no extra disk space) when possible,
 otherwise copied.
 
-Automatic labels are not perfect: a customer standing beside a table, or staff
-labelled as "people" (Table Occupancy), can make a table "occupied". Check at
-least the test split by eye (e.g. upload data_occupancy/ to Roboflow and fix
-labels) before trusting the test accuracy.
+Two fixes on top of the rule (20 Dec 2026):
+- Table Occupancy camera: the two tables against the right wall are labelled
+  very small (only the table top), so customers sitting at them were outside
+  the zone and the table became "free". Those boxes (occ_ images, centre
+  x > 0.84, area < 0.3% of the image) get a minimum size of 10% of the image
+  before the zone is grown. Checked by eye on a sample: all correct.
+- data/occupancy_corrections.csv: tables checked by eye one by one (458 tables
+  where the label, the trained model and a people detector disagreed); every
+  row overrides the automatic label of one table.
+
+Automatic labels are still not perfect: a customer standing beside a table, or
+staff labelled as "people" (Table Occupancy), can make a table "occupied".
 """
+import csv
 import argparse
 import os
 import shutil
@@ -64,10 +73,43 @@ def inside_fraction(person, zone):
     return ix * iy / max(w * h, 1e-9)
 
 
-def label_tables(rows, people_id, table_id, min_overlap=config.PERSON_MIN_OVERLAP):
+CORRECTIONS = SRC / "occupancy_corrections.csv"
+SMALL_WALL_TABLE = dict(prefix="occ_", min_x=0.84, max_area=0.003, min_size=0.10)
+
+
+def zone_box(t, small_fix=False):
+    cx, cy, w, h = t
+    f = SMALL_WALL_TABLE
+    if small_fix and cx > f["min_x"] and w * h < f["max_area"]:
+        w, h = max(w, f["min_size"]), max(h, f["min_size"])
+    return grown((cx, cy, w, h))
+
+
+def load_corrections(path=CORRECTIONS):
+    """{image file name: [(cx, cy, label)]}: tables checked by eye."""
+    out = {}
+    if path.exists():
+        for r in csv.DictReader(path.open()):
+            out.setdefault(r["image"], []).append((float(r["cx"]), float(r["cy"]), int(r["label"])))
+    return out
+
+
+def apply_corrections(out, fixes, tol=0.01):
+    done = 0
+    for cx, cy, lab in fixes:
+        for i, (c, x, y, w, h) in enumerate(out):
+            if abs(x - cx) < tol and abs(y - cy) < tol:
+                if c != lab:
+                    out[i] = (lab, x, y, w, h)
+                    done += 1
+                break
+    return done
+
+
+def label_tables(rows, people_id, table_id, min_overlap=config.PERSON_MIN_OVERLAP, small_fix=False):
     """rows: [(cls, cx, cy, w, h)] -> [(0 free / 1 occupied, cx, cy, w, h)] for each table."""
     tables = [r[1:] for r in rows if r[0] == table_id]
-    zones = [grown(t) for t in tables]
+    zones = [zone_box(t, small_fix) for t in tables]
     customers = [0] * len(tables)
     for r in rows:
         if r[0] != people_id or not tables:
@@ -120,6 +162,7 @@ def main(exclude=DEFAULT_EXCLUDE):
         shutil.rmtree(OUT)
     stats = Counter()
     per_source = Counter()
+    corrections = load_corrections()
     for split in ("train", "val", "test"):
         (OUT / "images" / split).mkdir(parents=True)
         (OUT / "labels" / split).mkdir(parents=True)
@@ -139,7 +182,9 @@ def main(exclude=DEFAULT_EXCLUDE):
                     p = line.split()
                     if len(p) >= 5:
                         rows.append((int(p[0]), *map(float, p[1:5])))
-            out = label_tables(rows, people_id, table_id)
+            out = label_tables(rows, people_id, table_id,
+                               small_fix=img.name.startswith(SMALL_WALL_TABLE["prefix"]))
+            stats["tables changed by hand corrections"] += apply_corrections(out, corrections.get(img.name, []))
             if not out:
                 stats["skipped (no table)"] += 1
                 continue
@@ -162,7 +207,7 @@ def main(exclude=DEFAULT_EXCLUDE):
     print("Per source (free / occupied tables):")
     for src in sorted({k[0] for k in per_source}):
         print(f"  {src:<10}{per_source[(src, 'free table')]:>7} / {per_source[(src, 'occupied table')]}")
-    for k in ("skipped (no table)", "skipped (excluded source)", "skipped (blurred/augmented copy)"):
+    for k in ("tables changed by hand corrections", "skipped (no table)", "skipped (excluded source)", "skipped (blurred/augmented copy)"):
         print(f"{k}: {stats[k]}")
 
 
