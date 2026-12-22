@@ -24,3 +24,9 @@ One short automated entry per day: tests, dataset counts, model weights and rece
 - Changes in the last 24 h:
   - New app design: green service band, brass ticket rail with counts per state, framed photos, pill tabs; instant demo clip in the Video tab
   - Occupancy model v2 trained on cleaned labels: occupied mAP50 0.897 -> 0.941, matches v3 on the demo video; merge duplicate demo zone T5
+
+## 2026-12-22
+- Tests: 11 passed
+- Dataset: train 2720, val 556, test 286 images; check_dataset: OK
+- Model: weights/best.pt 42.0 MB
+- Changes in the last 24 h: none
